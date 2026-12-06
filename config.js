@@ -1,3 +1,1 @@
-// Preencher apenas com a URL e a chave PUBLICÁVEL do projeto exclusivo.
-// Nunca colocar a senha da proprietária, service_role ou chave secreta aqui.
-export const config = { url: '', key: '' };
+export const config = { url: 'https://kftcjngsijpnidsprsgh.supabase.co', key: 'sb_publishable_v4TBbYIOWXm7SeJ2z1mhiQ_fI1rUmhu' };
