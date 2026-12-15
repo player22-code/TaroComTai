@@ -30,7 +30,7 @@ function reading(r){let d=node('details',null,'reading'),s=node('summary'),info=
 function render(target,list){const opened=new Set([...target.querySelectorAll('details[open]')].map(d=>d.dataset.readingId));target.removeAttribute('aria-busy');target.replaceChildren();if(!list.length)target.append(node('p','Nenhuma leitura por enquanto. Escolha seu primeiro pacote!','empty'));else list.forEach(r=>{const d=reading(r);d.dataset.readingId=r.id;d.open=opened.has(r.id);target.append(d)})}
 function renderHistory(){render($('all'),rows.filter(r=>historyFilter==='all'||(historyFilter==='done'?!!r.answers:!r.answers)))}
 async function load(){if(!profile||!user)return;if(loadTask)return loadTask;const uid=user.id;const first=!historyReady;if(first){skeleton($('recent'));skeleton($('all'))}loadTask=(async()=>{try{const data=await api('list',{},token);if(user?.id!==uid)return;const next=data.rows||[];const changed=first||JSON.stringify(next)!==JSON.stringify(rows);const fresh=historyReady&&next.some(r=>r.answers&&rows.some(old=>old.id===r.id&&!old.answers));rows=next;historyReady=true;if(changed){render($('recent'),rows.slice(0,3));renderHistory()}if(fresh){$('readingDot').hidden=activePage==='history';toast('Sua leitura foi respondida!')}}catch(e){for(const id of ['recent','all']){const el=$(id);el.removeAttribute('aria-busy');if(el.querySelector('.skeleton-row'))el.replaceChildren(node('p','Não foi possível carregar. Tente atualizar.','note'))}throw e}finally{loadTask=null}})();return loadTask}
-async function start(){if(!token){guestMode();return}try{profile=await api('me',{},token);user=profile}catch(e){if(e.message.includes('Sessão expirada')){localStorage.removeItem('taiCustomerToken');token='';user=null;profile=null;guestMode();return}throw e}$('profileInfo').textContent=profile.name+(profile.email?' · '+profile.email:'');$('linkRequest').hidden=!!profile.email;$('guestLogin').hidden=true;$('gate').hidden=true;$('app').hidden=false;$('bottomNav').hidden=false;const next=restoreIntent();go('home');if(returnInfo){await restorePayment()}else if(next!=='home'){go(next)}else{const saved=readJSON(resumeKey());if(saved&&prices[saved.count]){try{const b=await paymentApi('status',{id:saved.id});if(!b.used){selected=b.count;syncPlan();go('order')}else store.del(resumeKey())}catch{}}}}
+async function start(){if(!token){guestMode();return}try{profile=await api('me',{},token);user=profile}catch(e){if(e.message.includes('Sessão expirada')){localStorage.removeItem('taiCustomerToken');token='';user=null;profile=null;guestMode();return}throw e}$('profileInfo').textContent=profile.name+(profile.email?' · '+profile.email:'');$('linkRequest').hidden=!!profile.email;$('guestLogin').hidden=true;$('gate').hidden=true;$('app').hidden=false;$('bottomNav').hidden=false;const next=restoreIntent();go('home');if(returnInfo){await restorePayment()}else if(next!=='home'){go(next)}else{const saved=readJSON(resumeKey());if(saved&&prices[saved.count]){try{const b=await paymentApi('status',{id:saved.id});if(!b.used&&(!b.retired||b.paid)){selected=b.count;syncPlan();go('order')}else store.del(resumeKey())}catch{}}}}
 function saveSession(data){token=data.token;localStorage.setItem('taiCustomerToken',token)}
 
 /* Expand the real CTA into the next screen, then reveal its live controls. */
@@ -91,7 +91,7 @@ async function paymentApi(action,payload={}){
  const data=await r.json();if(!r.ok||data.error)throw Error(data.error||'Não foi possível consultar o pagamento.');return data;
 }
 function paymentView(b){
- const wasPaid=!!(payment?.paid&&!payment?.used);payment=b||null;if(b)saveResume(b);
+ const wasPaid=!!(payment?.paid&&!payment?.used);payment=b||null;if(b&&(!b.retired||b.paid))saveResume(b);
  const approved=!!(b?.paid&&!b?.used);
  $('paymentPanel').hidden=approved;$('orderQuestions').hidden=!approved;$('orderConfirm').hidden=true;$('stepQuestions').classList.toggle('current',!approved);$('stepConfirm').classList.toggle('current',approved);
  $('paymentPlan').textContent=selected+(selected===1?' pergunta':' perguntas')+' · '+money(prices[selected]);
@@ -108,7 +108,7 @@ async function refreshPayment(){
  if(paymentBusy||activePage!=='order'||!profile||$('app').hidden)return;
  const count=selected;paymentBusy=true;
  try{
-  let b=payment?.id?await paymentApi('status',{id:payment.id}):(await paymentApi('list')).rows.find(x=>x.count===count&&!x.used);
+  let b=returnInfo?.id?await paymentApi('status',{id:returnInfo.id}):payment?.paid&&!payment.used?await paymentApi('status',{id:payment.id}):(await paymentApi('list')).rows.find(x=>x.count===count&&!x.used&&(!x.retired||x.paid));
   if(returnInfo&&b?.id===returnInfo.id&&returnInfo.transaction&&returnInfo.slug&&!b.paid&&!b.used){
    b=await paymentApi('check',returnInfo);
   }
@@ -117,7 +117,7 @@ async function refreshPayment(){
    if(returnInfo?.id===b.id){returnInfo=null;history.replaceState(null,'',location.pathname);}
    if(!payment?.paid)paymentView(b);
   }else if(b?.used){paymentView(null);}
-  else if(b){paymentView(b);}
+  else if(b&&!b.retired){paymentView(b);}else if(!returnInfo){paymentView(null);}
   if(!paymentTimer)pollPayment();
  }finally{paymentBusy=false;}
 }
