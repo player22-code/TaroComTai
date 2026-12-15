@@ -41,3 +41,6 @@ main{padding:0!important;min-height:100dvh;overflow:clip}
 html,body{overscroll-behavior-y:none;overflow-anchor:none}
 .elastic-surface.is-elastic{transform:translate3d(0,var(--elastic-y,0px),0);will-change:transform}
 main{overflow:clip;background:#100918}
+
+/* v14: payment panel */
+#paymentPanel{margin-top:.7rem}#paymentPanel h2{font-size:1.6rem}#paymentStatus{min-height:2.5rem;padding:.65rem;border-left:2px solid var(--gold);background:#291338}#paymentPanel .secondary{color:var(--gold)}
