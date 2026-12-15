@@ -77,8 +77,8 @@ function paymentView(b){
  const approved=!!(b?.paid&&!b?.used);
  $('paymentPanel').hidden=approved;$('orderQuestions').hidden=!approved;$('orderConfirm').hidden=true;
  $('paymentPlan').textContent=selected+(selected===1?' pergunta':' perguntas')+' · '+money(prices[selected]);
- $('paymentStatus').textContent=b?.used?'Este pagamento já foi utilizado.':b?.url?'Aguardando confirmação da InfinitePay.':'Confirme o pagamento para liberar suas perguntas.';
- $('payButton').textContent=b?.url&&!b?.paid?'Abrir pagamento →':'Pagar com InfinitePay →';
+ $('paymentStatus').textContent=b?.used?'Este pagamento já foi utilizado.':b?.url?'Aguardando confirmação do pagamento.':'Confirme o pagamento para liberar suas perguntas.';
+ $('payButton').textContent=b?.url&&!b?.paid?'Continuar para o pagamento →':'Pague e faça suas perguntas →';
  if(approved){clearInterval(paymentTimer);paymentTimer=0;prepare();}
 }
 function stopPaymentPoll(){clearInterval(paymentTimer);paymentTimer=0;}
