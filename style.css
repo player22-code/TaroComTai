@@ -36,3 +36,8 @@ main{padding:0!important;min-height:100dvh;overflow:clip}
 .reading-morph-active .elastic-surface{transform:none!important}
 #plansPage h2:focus{outline:none}
 @media(prefers-reduced-motion:reduce){.reading-morph{display:none!important}}
+
+/* v13 — the translating surface is clipped by main, not by its own frame. */
+html,body{overscroll-behavior-y:none;overflow-anchor:none}
+.elastic-surface.is-elastic{transform:translate3d(0,var(--elastic-y,0px),0);will-change:transform}
+main{overflow:clip;background:#100918}
