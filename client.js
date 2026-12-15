@@ -1,6 +1,6 @@
 import { $,api,ready,money,date,node,busy } from './common.js?v=17';
 import {config} from './config.js';
-import {initMotion,afterPage,navigate,revealReading} from './motion.js?v=18';
+import {initMotion,afterPage,navigate,revealReading} from './motion.js?v=19';
 const prices={1:1000,2:1500,3:2000};let selected=1,activePage='home',historyFilter='all',pendingQuestions=[],token=localStorage.getItem('taiCustomerToken')||'',user=null,profile=null,rows=[],draftCount=0;
 const authError=$('authError'),appError=$('appError');
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};

@@ -23,7 +23,7 @@ function renderStory(){
   const rect=hero.getBoundingClientRect();
   if(rect.bottom>0&&rect.top<innerHeight){
    const progress=clamp(-rect.top/Math.max(rect.height,1),0,1);
-   photoY=progress*26;photoScale=1.055+progress*.07;
+   photoY=progress*26*(parseFloat(getComputedStyle(document.documentElement).fontSize)/16||1);photoScale=1.055+progress*.07;
    img.style.setProperty('--photo-y',photoY.toFixed(1)+'px');
    img.style.setProperty('--photo-scale',photoScale.toFixed(3));
   }
