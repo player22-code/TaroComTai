@@ -14,8 +14,57 @@ function renderHistory(){render($('all'),rows.filter(r=>historyFilter==='all'||(
 async function load(){if(!profile||!user)return;const uid=user.id;let data=await api('list',{},token);if(user?.id!==uid)return;rows=data.rows;render($('recent'),rows.slice(0,3));renderHistory()}
 async function start(){if(!token){authView('phoneForm');return}try{profile=await api('me',{},token);user=profile}catch(e){if(e.message.includes('Sessão expirada')){localStorage.removeItem('taiCustomerToken');token='';user=null;profile=null;authView('phoneForm');return}throw e}$('profileInfo').textContent=profile.name+(profile.email?' · '+profile.email:'');$('linkRequest').hidden=!!profile.email;$('gate').hidden=true;$('app').hidden=false;go('home')}
 function saveSession(data){token=data.token;localStorage.setItem('taiCustomerToken',token)}
+
+/* Expand the real CTA into the next screen, then reveal its live controls. */
+let readingMorph=false;
+async function openReadingFromButton(){
+  if(readingMorph||!profile||activePage!=='home')return;
+  const button=$('hire'), destination=$('plansPage'), app=$('app'), main=document.querySelector('main');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduced||!button.animate||!main){go('plansPage');return;}
+  const rect=button.getBoundingClientRect(), shell=main.getBoundingClientRect();
+  if(rect.width<1||rect.height<1){go('plansPage');return;}
+  readingMorph=true;
+  const state=document.documentElement;
+  const overlay=document.createElement('div');
+  overlay.className='reading-morph';overlay.setAttribute('aria-hidden','true');
+  const caption=document.createElement('span');caption.className='reading-morph-label';caption.textContent=button.textContent.trim();
+  overlay.append(caption);document.body.append(overlay);
+  const left=Math.max(0,shell.left), right=Math.min(innerWidth,shell.right);
+  const width=Math.max(1,right-left), height=window.visualViewport?.height||innerHeight;
+  const edge='polygon(0% 50%,5% 0%,95% 0%,100% 50%,95% 100%,5% 100%)';
+  const full='polygon(0% 50%,0% 0%,100% 0%,100% 50%,100% 100%,0% 100%)';
+  const shape=(x,y,w,h,clip)=>({left:x+'px',top:y+'px',width:w+'px',height:h+'px',clipPath:clip});
+  const from=shape(rect.left,rect.top,rect.width,rect.height,edge);
+  const to=shape(left,0,width,height,full);
+  Object.assign(overlay.style,from);
+  state.classList.add('reading-morph-active');
+  button.classList.add('morph-source');
+  // Keep the old screen in place until the expanding surface fully covers it.
+  try{
+    const labelAnim=caption.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-8px)'}],{duration:210,easing:'ease-out',fill:'forwards'});
+    const panelAnim=overlay.animate([from,{...shape(left+(rect.left-left)*.18,Math.max(0,rect.top*.20),width-(width-rect.width)*.15,Math.max(rect.height,height*.72),edge),offset:.60},to],{duration:510,easing:'cubic-bezier(.22,.78,.19,1)',fill:'forwards'});
+    await panelAnim.finished;
+    if(!profile||activePage!=='home')return;
+    destination.classList.add('morph-destination');
+    go('plansPage');
+    // The real destination is already rendered below the expanding surface.
+    // Fade only the surface and reveal each plan in a short stagger.
+    const children=[...destination.querySelectorAll('.page-title,.plan,.tip,#choosePlan,.landscape')];
+    const reveals=children.map((el,i)=>el.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:330,delay:Math.min(i*24,120),easing:'cubic-bezier(.2,.65,.25,1)',fill:'both'}));
+    await overlay.animate([{opacity:1},{opacity:0}],{duration:300,easing:'ease-out',fill:'forwards'}).finished;
+    await Promise.allSettled(reveals.map(a=>a.finished));reveals.forEach(a=>a.cancel());
+    destination.querySelector('h2')?.focus({preventScroll:true});
+  }catch(e){
+    if(profile&&activePage==='home')go('plansPage');
+  }finally{
+    overlay.remove();button.classList.remove('morph-source');destination.classList.remove('morph-destination');
+    state.classList.remove('reading-morph-active');readingMorph=false;
+  }
+}
+
 setupPlans();
-document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));$('hire').addEventListener('click',()=>go('plansPage'));$('choosePlan').addEventListener('click',()=>go('order'));$('refresh').addEventListener('click',()=>load().catch(e=>appError.textContent=e.message));$('menuToggle').addEventListener('click',()=>menuOpen($('siteMenu').hidden));$('menuShade').addEventListener('click',()=>menuOpen(false));$('closeMenu').addEventListener('click',()=>menuOpen(false));$('pageBack').addEventListener('click',()=>{if(activePage==='order'&&!$('orderConfirm').hidden)setOrderStep(false);else go(activePage==='order'?'plansPage':'home')});document.addEventListener('keydown',e=>{if(e.key==='Escape')menuOpen(false)});document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{historyFilter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderHistory()}));$('profilePassword').addEventListener('click',()=>{authView('forgotForm');$('forgotEmail').value=profile?.email||''});
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));$('hire').addEventListener('click',openReadingFromButton);$('choosePlan').addEventListener('click',()=>go('order'));$('refresh').addEventListener('click',()=>load().catch(e=>appError.textContent=e.message));$('menuToggle').addEventListener('click',()=>menuOpen($('siteMenu').hidden));$('menuShade').addEventListener('click',()=>menuOpen(false));$('closeMenu').addEventListener('click',()=>menuOpen(false));$('pageBack').addEventListener('click',()=>{if(activePage==='order'&&!$('orderConfirm').hidden)setOrderStep(false);else go(activePage==='order'?'plansPage':'home')});document.addEventListener('keydown',e=>{if(e.key==='Escape')menuOpen(false)});document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{historyFilter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderHistory()}));$('profilePassword').addEventListener('click',()=>{authView('forgotForm');$('forgotEmail').value=profile?.email||''});
 $('showRegister').addEventListener('click',()=>authView('emailForm'));
 $('showForgot').addEventListener('click',()=>authView('forgotForm'));
 let emailToken='';const fragment=new URLSearchParams(location.hash.slice(1));const emailPurpose=['register','reset','link'].find(k=>/^[a-f0-9]{64}$/.test(fragment.get(k)||''));if(emailPurpose){emailToken=fragment.get(emailPurpose);history.replaceState(null,'',location.pathname+location.search);}

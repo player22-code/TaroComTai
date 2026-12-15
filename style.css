@@ -25,3 +25,14 @@ main{padding:0!important;min-height:100dvh;overflow:clip}
 @media(max-width:600px){.elastic-surface{padding-left:max(1.35rem,env(safe-area-inset-left));padding-right:max(1.35rem,env(safe-area-inset-right));padding-bottom:calc(1.15rem + env(safe-area-inset-bottom))}.frame{inset:max(.45rem,env(safe-area-inset-top)) max(.45rem,env(safe-area-inset-right)) max(.45rem,env(safe-area-inset-bottom)) max(.45rem,env(safe-area-inset-left))}}
 @media(max-width:350px){.elastic-surface{padding-left:max(1.05rem,env(safe-area-inset-left));padding-right:max(1.05rem,env(safe-area-inset-right))}.frame{background-size:2.8rem 2.8rem}}
 @media(prefers-reduced-motion:reduce){.elastic-surface.is-elastic{transform:none;will-change:auto}}
+
+/* v12: CTA shared-surface transition. The moving layer is outside the scrolling frame. */
+.reading-morph{position:fixed;z-index:1000;isolation:isolate;display:grid;place-items:center;pointer-events:none;overflow:hidden;background:linear-gradient(100deg,#bc8b50,#f8dca1,#a96c42);box-sizing:border-box;will-change:top,left,width,height,clip-path,opacity}
+.reading-morph::before{content:"";position:absolute;inset:2px;background:linear-gradient(165deg,#291338,#160c20 70%,#100918);clip-path:inherit;z-index:-1}
+.reading-morph-label{white-space:nowrap;color:var(--gold-bright);font:bold 1rem/1.25 var(--serif);letter-spacing:.045em;text-transform:uppercase;text-align:center}
+.reading-morph-active body{pointer-events:none;overscroll-behavior:none}
+.reading-morph-active .morph-source{visibility:hidden}
+.reading-morph-active .morph-destination{animation:none!important}
+.reading-morph-active .elastic-surface{transform:none!important}
+#plansPage h2:focus{outline:none}
+@media(prefers-reduced-motion:reduce){.reading-morph{display:none!important}}
