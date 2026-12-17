@@ -9,7 +9,7 @@ const intentKey='tai17Intent',resumeKey=()=>profile?'tai17Resume:'+profile.id:''
 function readJSON(k){if(!k)return null;try{return JSON.parse(store.get(k)||'null')}catch{return null}}
 function intent(next){authNext=next;store.set(intentKey,JSON.stringify({page:next,count:selected,at:Date.now()}))}
 function restoreIntent(){const x=readJSON(intentKey);store.del(intentKey);if(x&&Date.now()-x.at<86400000&&['order','profile','history'].includes(x.page)){if(prices[x.count])selected=x.count;return x.page}return authNext}
-function syncPlan(){document.querySelectorAll('.plan').forEach(x=>x.setAttribute('aria-pressed',String(Number(x.dataset.count)===selected)));$('planTotal').textContent=money(prices[selected]);$('choosePlan').textContent='Continuar · '+money(prices[selected])+' →'}
+function syncPlan(){document.querySelectorAll('.plan').forEach(x=>x.setAttribute('aria-pressed',String(Number(x.dataset.count)===selected)));$('planTotal').textContent=money(prices[selected]);$('choosePlan').textContent='Continuar por '+money(prices[selected])}
 function guestMode(){profile=null;user=null;rows=[];historyReady=false;$('gate').hidden=true;$('app').hidden=false;$('bottomNav').hidden=false;$('guestLogin').hidden=false;$('recent').replaceChildren(node('p','Entre para acompanhar suas consultas e respostas.','note'));go('home')}
 function toast(msg){clearTimeout(toastTimer);$('toastText').textContent=msg;$('siteToast').hidden=false;toastTimer=setTimeout(()=>$('siteToast').hidden=true,9000)}
 function skeleton(target){if(target.children.length&&target.querySelector('.reading'))return;target.setAttribute('aria-busy','true');target.replaceChildren(...[1,2].map(()=>{const a=node('div',null,'skeleton-row');a.setAttribute('aria-hidden','true');a.append(node('i'),node('div'));return a}))}
@@ -33,53 +33,9 @@ async function load(){if(!profile||!user)return;if(loadTask)return loadTask;cons
 async function start(){if(!token){guestMode();return}try{profile=await api('me',{},token);user=profile}catch(e){if(e.message.includes('Sessão expirada')){localStorage.removeItem('taiCustomerToken');token='';user=null;profile=null;guestMode();return}throw e}$('profileInfo').textContent=profile.name+(profile.email?' · '+profile.email:'');$('linkRequest').hidden=!!profile.email;$('guestLogin').hidden=true;$('gate').hidden=true;$('app').hidden=false;$('bottomNav').hidden=false;const next=restoreIntent();go('home');if(returnInfo){await restorePayment()}else if(next!=='home'){go(next)}else{const saved=readJSON(resumeKey());if(saved&&prices[saved.count]){try{const b=await paymentApi('status',{id:saved.id});if(!b.used&&(!b.retired||b.paid)){selected=b.count;syncPlan();go('order')}else store.del(resumeKey())}catch{}}}}
 function saveSession(data){token=data.token;localStorage.setItem('taiCustomerToken',token)}
 
-/* Expand the real CTA into the next screen, then reveal its live controls. */
-let readingMorph=false;
+/* Keep the CTA connected to the same plan route; use the shared motion helper. */
 async function openReadingFromButton(){
-  if(readingMorph||activePage!=='home')return;
-  if(document.startViewTransition){route('plansPage',true);return;}
-  const button=$('hire'), destination=$('plansPage'), app=$('app'), main=document.querySelector('main');
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(reduced||!button.animate||!main){go('plansPage');return;}
-  const rect=button.getBoundingClientRect(), shell=main.getBoundingClientRect();
-  if(rect.width<1||rect.height<1){go('plansPage');return;}
-  readingMorph=true;
-  const state=document.documentElement;
-  const overlay=document.createElement('div');
-  overlay.className='reading-morph';overlay.setAttribute('aria-hidden','true');
-  const caption=document.createElement('span');caption.className='reading-morph-label';caption.textContent=button.textContent.trim();
-  overlay.append(caption);document.body.append(overlay);
-  const left=Math.max(0,shell.left), right=Math.min(innerWidth,shell.right);
-  const width=Math.max(1,right-left), height=window.visualViewport?.height||innerHeight;
-  const edge='inset(0% round 12px)';
-  const full='inset(0% round 0px)';
-  const shape=(x,y,w,h,clip)=>({left:x+'px',top:y+'px',width:w+'px',height:h+'px',clipPath:clip});
-  const from=shape(rect.left,rect.top,rect.width,rect.height,edge);
-  const to=shape(left,0,width,height,full);
-  Object.assign(overlay.style,from);
-  state.classList.add('reading-morph-active');
-  button.classList.add('morph-source');
-  // Keep the old screen in place until the expanding surface fully covers it.
-  try{
-    const labelAnim=caption.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-8px)'}],{duration:210,easing:'ease-out',fill:'forwards'});
-    const panelAnim=overlay.animate([from,{...shape(left+(rect.left-left)*.18,Math.max(0,rect.top*.20),width-(width-rect.width)*.15,Math.max(rect.height,height*.72),edge),offset:.60},to],{duration:270,easing:'cubic-bezier(.22,.78,.19,1)',fill:'forwards'});
-    await panelAnim.finished;
-    if(activePage!=='home')return;
-    destination.classList.add('morph-destination');
-    go('plansPage');
-    // The real destination is already rendered below the expanding surface.
-    // Fade only the surface and reveal each plan in a short stagger.
-    const children=[...destination.querySelectorAll('.page-title,.plan,.tip,#choosePlan')];
-    const reveals=children.map((el,i)=>el.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:240,delay:Math.min(i*24,120),easing:'cubic-bezier(.2,.65,.25,1)',fill:'both'}));
-    await overlay.animate([{opacity:1},{opacity:0}],{duration:180,easing:'ease-out',fill:'forwards'}).finished;
-    await Promise.allSettled(reveals.map(a=>a.finished));reveals.forEach(a=>a.cancel());
-    destination.querySelector('h2')?.focus({preventScroll:true});
-  }catch(e){
-    if(activePage==='home')go('plansPage');
-  }finally{
-    overlay.remove();button.classList.remove('morph-source');destination.classList.remove('morph-destination');
-    state.classList.remove('reading-morph-active');readingMorph=false;
-  }
+ if(activePage==='home')route('plansPage',true);
 }
 
 
