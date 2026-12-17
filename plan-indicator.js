@@ -1,7 +1,7 @@
 // A single decorative surface moves between the real, accessible plan buttons.
 export function initPlanIndicator(){
  const group=document.getElementById('plans');if(!group||group.querySelector('.plan-indicator'))return;
- const indicator=document.createElement('span');indicator.className='plan-indicator';indicator.setAttribute('aria-hidden','true');indicator.hidden=true;group.append(indicator);group.classList.add('has-indicator');
+ const indicator=document.createElement('span');indicator.className='plan-indicator';indicator.setAttribute('aria-hidden','true');indicator.hidden=true;group.append(indicator);group.classList.add('has-indicator','js');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');let animation=null,placed=false,target=null;
  function update(animate=true){
   const selected=group.querySelector('.plan[aria-pressed="true"]');

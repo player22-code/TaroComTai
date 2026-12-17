@@ -250,6 +250,6 @@ label:not(:first-child) { margin-top:var(--space-lg); }
 .has-indicator .plan>* { position:relative; z-index:2; }
 .has-indicator .plan .cards .tarot-card { z-index:auto; }
 .plan-indicator { position:absolute; top:0; left:0; z-index:1; border:1px solid var(--color-accent); border-radius:var(--radius-card); background:var(--color-paper-3); color:var(--color-ink); transform-origin:0 0; pointer-events:none; }
-.radio-mark:after { content:""; width:10px; height:10px; border-radius:50%; background:var(--color-accent); transform:scale(.5); opacity:0; transition:opacity var(--dur-short) var(--ease-out),transform var(--dur-short) var(--ease-out); }
+.js .radio-mark:after { content:""; width:10px; height:10px; border-radius:50%; background:var(--color-accent); transform:scale(.5); opacity:0; transition:opacity var(--dur-short) var(--ease-out),transform var(--dur-short) var(--ease-out); }
 .plan[aria-pressed="true"] .radio-mark:after { transform:scale(1); opacity:1; }
 @media(prefers-reduced-motion:reduce) { .radio-mark:after { transition:none; } }
