@@ -1,3 +1,5 @@
+import {initPlanIndicator} from './plan-indicator.js?v=selection-23';
+import {initCatScene} from './cat-scene.js?v=cat-22';
 import { $,api,ready,money,date,node,busy } from './common.js?v=17';
 import {config} from './config.js';
 import {initMotion,afterPage,navigate,revealReading} from './motion.js?v=19';
@@ -9,7 +11,7 @@ const intentKey='tai17Intent',resumeKey=()=>profile?'tai17Resume:'+profile.id:''
 function readJSON(k){if(!k)return null;try{return JSON.parse(store.get(k)||'null')}catch{return null}}
 function intent(next){authNext=next;store.set(intentKey,JSON.stringify({page:next,count:selected,at:Date.now()}))}
 function restoreIntent(){const x=readJSON(intentKey);store.del(intentKey);if(x&&Date.now()-x.at<86400000&&['order','profile','history'].includes(x.page)){if(prices[x.count])selected=x.count;return x.page}return authNext}
-function syncPlan(){document.querySelectorAll('.plan').forEach(x=>x.setAttribute('aria-pressed',String(Number(x.dataset.count)===selected)));$('planTotal').textContent=money(prices[selected]);$('choosePlan').textContent='Continuar · '+money(prices[selected])+' →'}
+function syncPlan(){document.querySelectorAll('.plan').forEach(x=>x.setAttribute('aria-pressed',String(Number(x.dataset.count)===selected)));$('planTotal').textContent=money(prices[selected]);$('choosePlan').textContent='Continuar por '+money(prices[selected])}
 function guestMode(){profile=null;user=null;rows=[];historyReady=false;$('gate').hidden=true;$('app').hidden=false;$('bottomNav').hidden=false;$('guestLogin').hidden=false;$('recent').replaceChildren(node('p','Entre para acompanhar suas consultas e respostas.','note'));go('home')}
 function toast(msg){clearTimeout(toastTimer);$('toastText').textContent=msg;$('siteToast').hidden=false;toastTimer=setTimeout(()=>$('siteToast').hidden=true,9000)}
 function skeleton(target){if(target.children.length&&target.querySelector('.reading'))return;target.setAttribute('aria-busy','true');target.replaceChildren(...[1,2].map(()=>{const a=node('div',null,'skeleton-row');a.setAttribute('aria-hidden','true');a.append(node('i'),node('div'));return a}))}
@@ -20,7 +22,7 @@ function clearPrivateDrafts(){if(!profile)return;try{const prefix='tai17Draft:'+
 
 function authView(view){$('gate').hidden=false;$('app').hidden=true;$('bottomNav').hidden=true;stopPaymentPoll();window.scrollTo(0,0);for(const id of ['phoneForm','profileForm','emailForm','forgotForm','resetForm','linkForm'])$(id).hidden=id!==view;authError.textContent=''}
 
-function setupPlans(){const desc=['Objetiva e direta.','Aprofunde sua análise.','Visão mais completa.'];for(let i=1;i<=3;i++){const b=node('button',null,'plan');b.type='button';b.dataset.count=i;b.setAttribute('aria-pressed',String(i===selected));const c=node('span',null,'cards');c.setAttribute('aria-hidden','true');for(let k=0;k<i;k++){const card=node('i',null,'tarot-card');card.append(node('span',['☉','☾','✧'][i-1]));c.append(card)}const info=node('span',null,'plan-info');info.append(node('strong',i+(i===1?' Pergunta':' Perguntas')),node('small',desc[i-1]),node('em',money(prices[i])));b.append(c,info,node('span',null,'radio-mark'));b.addEventListener('click',()=>{selected=i;syncPlan();if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&b.animate)b.querySelectorAll('.tarot-card').forEach((card,k)=>{const angle=[-10,5,13][k];card.animate([{transform:'translateY(3px) rotate(0deg) scale(.96)'},{transform:'translateY(-4px) rotate('+angle+'deg) scale(1.05)'},{transform:'translateY(0) rotate('+angle+'deg) scale(1)'}],{duration:320,delay:k*30,easing:'cubic-bezier(.22,.75,.2,1)'})})});$('plans').append(b)}}
+function setupPlans(){const desc=['Objetiva e direta.','Aprofunde sua análise.','Visão mais completa.'];for(let i=1;i<=3;i++){const b=node('button',null,'plan');b.type='button';b.dataset.count=i;b.setAttribute('aria-pressed',String(i===selected));const c=node('span',null,'cards');c.setAttribute('aria-hidden','true');for(let k=0;k<i;k++){const card=node('i',null,'tarot-card');card.append(node('span',['☉','☾','✧'][i-1]));c.append(card)}const info=node('span',null,'plan-info');info.append(node('strong',i+(i===1?' Pergunta':' Perguntas')),node('small',desc[i-1]),node('em',money(prices[i])));b.append(c,info,node('span',null,'radio-mark'));b.addEventListener('click',()=>{selected=i;syncPlan()});$('plans').append(b)}}
 function menuOpen(open){$('siteMenu').hidden=!open;$('menuShade').hidden=!open;$('menuToggle').setAttribute('aria-expanded',String(open));}
 function go(id){if(!profile&&!['home','plansPage'].includes(id)){intent(id);authView('phoneForm');return;}const allowed=['home','plansPage','order','history','profile'];if(!allowed.includes(id))return;$('gate').hidden=true;$('app').hidden=false;$('bottomNav').hidden=false;activePage=id;allowed.forEach(x=>$(x).hidden=x!==id);menuOpen(false);$('menuToggle').hidden=true;$('pageBack').hidden=id==='home';document.querySelectorAll('.nav button[data-go],.bottom-nav button[data-go]').forEach(b=>{if(b.dataset.go===(id==='order'?'plansPage':id))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});if(id==='plansPage')syncPlan();if(id==='order'){enterPayment()}else{stopPaymentPoll()}if(id==='history')$('readingDot').hidden=true;if(profile&&(id==='history'||id==='home'))load().catch(e=>appError.textContent=e.message);window.scrollTo({top:0,left:0,behavior:'instant'});afterPage(id)}
 function route(id,shared=false){if(!profile&&!['home','plansPage'].includes(id)){go(id);return;}navigate(id,activePage,()=>go(id),{shared})}
@@ -33,53 +35,9 @@ async function load(){if(!profile||!user)return;if(loadTask)return loadTask;cons
 async function start(){if(!token){guestMode();return}try{profile=await api('me',{},token);user=profile}catch(e){if(e.message.includes('Sessão expirada')){localStorage.removeItem('taiCustomerToken');token='';user=null;profile=null;guestMode();return}throw e}$('profileInfo').textContent=profile.name+(profile.email?' · '+profile.email:'');$('linkRequest').hidden=!!profile.email;$('guestLogin').hidden=true;$('gate').hidden=true;$('app').hidden=false;$('bottomNav').hidden=false;const next=restoreIntent();go('home');if(returnInfo){await restorePayment()}else if(next!=='home'){go(next)}else{const saved=readJSON(resumeKey());if(saved&&prices[saved.count]){try{const b=await paymentApi('status',{id:saved.id});if(!b.used&&(!b.retired||b.paid)){selected=b.count;syncPlan();go('order')}else store.del(resumeKey())}catch{}}}}
 function saveSession(data){token=data.token;localStorage.setItem('taiCustomerToken',token)}
 
-/* Expand the real CTA into the next screen, then reveal its live controls. */
-let readingMorph=false;
+/* Keep the CTA connected to the same plan route; use the shared motion helper. */
 async function openReadingFromButton(){
-  if(readingMorph||activePage!=='home')return;
-  if(document.startViewTransition){route('plansPage',true);return;}
-  const button=$('hire'), destination=$('plansPage'), app=$('app'), main=document.querySelector('main');
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(reduced||!button.animate||!main){go('plansPage');return;}
-  const rect=button.getBoundingClientRect(), shell=main.getBoundingClientRect();
-  if(rect.width<1||rect.height<1){go('plansPage');return;}
-  readingMorph=true;
-  const state=document.documentElement;
-  const overlay=document.createElement('div');
-  overlay.className='reading-morph';overlay.setAttribute('aria-hidden','true');
-  const caption=document.createElement('span');caption.className='reading-morph-label';caption.textContent=button.textContent.trim();
-  overlay.append(caption);document.body.append(overlay);
-  const left=Math.max(0,shell.left), right=Math.min(innerWidth,shell.right);
-  const width=Math.max(1,right-left), height=window.visualViewport?.height||innerHeight;
-  const edge='inset(0% round 12px)';
-  const full='inset(0% round 0px)';
-  const shape=(x,y,w,h,clip)=>({left:x+'px',top:y+'px',width:w+'px',height:h+'px',clipPath:clip});
-  const from=shape(rect.left,rect.top,rect.width,rect.height,edge);
-  const to=shape(left,0,width,height,full);
-  Object.assign(overlay.style,from);
-  state.classList.add('reading-morph-active');
-  button.classList.add('morph-source');
-  // Keep the old screen in place until the expanding surface fully covers it.
-  try{
-    const labelAnim=caption.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-8px)'}],{duration:210,easing:'ease-out',fill:'forwards'});
-    const panelAnim=overlay.animate([from,{...shape(left+(rect.left-left)*.18,Math.max(0,rect.top*.20),width-(width-rect.width)*.15,Math.max(rect.height,height*.72),edge),offset:.60},to],{duration:270,easing:'cubic-bezier(.22,.78,.19,1)',fill:'forwards'});
-    await panelAnim.finished;
-    if(activePage!=='home')return;
-    destination.classList.add('morph-destination');
-    go('plansPage');
-    // The real destination is already rendered below the expanding surface.
-    // Fade only the surface and reveal each plan in a short stagger.
-    const children=[...destination.querySelectorAll('.page-title,.plan,.tip,#choosePlan')];
-    const reveals=children.map((el,i)=>el.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:240,delay:Math.min(i*24,120),easing:'cubic-bezier(.2,.65,.25,1)',fill:'both'}));
-    await overlay.animate([{opacity:1},{opacity:0}],{duration:180,easing:'ease-out',fill:'forwards'}).finished;
-    await Promise.allSettled(reveals.map(a=>a.finished));reveals.forEach(a=>a.cancel());
-    destination.querySelector('h2')?.focus({preventScroll:true});
-  }catch(e){
-    if(activePage==='home')go('plansPage');
-  }finally{
-    overlay.remove();button.classList.remove('morph-source');destination.classList.remove('morph-destination');
-    state.classList.remove('reading-morph-active');readingMorph=false;
-  }
+ if(activePage==='home')route('plansPage',true);
 }
 
 
@@ -136,7 +94,7 @@ async function restorePayment(){
  }catch(e){appError.textContent='Não foi possível localizar o pagamento nesta conta. '+e.message;}
 }
 
-setupPlans();syncPlan();initMotion();$('authBack').addEventListener('click',()=>{if(emailToken)emailToken='';authNext='home';store.del(intentKey);if(profile)go('home');else guestMode()});$('toastClose').addEventListener('click',()=>$('siteToast').hidden=true);$('toastOpen').addEventListener('click',()=>{$('siteToast').hidden=true;route('history')});
+setupPlans();initPlanIndicator();syncPlan();initMotion();initCatScene();$('authBack').addEventListener('click',()=>{if(emailToken)emailToken='';authNext='home';store.del(intentKey);if(profile)go('home');else guestMode()});$('toastClose').addEventListener('click',()=>$('siteToast').hidden=true);$('toastOpen').addEventListener('click',()=>{$('siteToast').hidden=true;route('history')});
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>route(b.dataset.go)));$('hire').addEventListener('click',openReadingFromButton);$('choosePlan').addEventListener('click',()=>route('order'));$('refresh').addEventListener('click',()=>busy($('refresh'),load,appError));$('menuToggle').addEventListener('click',()=>menuOpen($('siteMenu').hidden));$('menuShade').addEventListener('click',()=>menuOpen(false));$('closeMenu').addEventListener('click',()=>menuOpen(false));$('pageBack').addEventListener('click',()=>{if(activePage==='order'&&!$('orderConfirm').hidden)setOrderStep(false);else route(activePage==='order'?'plansPage':'home')});document.addEventListener('keydown',e=>{if(e.key==='Escape')menuOpen(false)});document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{historyFilter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderHistory()}));$('profilePassword').addEventListener('click',()=>{authView('forgotForm');$('forgotEmail').value=profile?.email||''});
 $('showRegister').addEventListener('click',()=>authView('emailForm'));
 $('showForgot').addEventListener('click',()=>authView('forgotForm'));

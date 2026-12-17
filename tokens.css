@@ -1,0 +1,19 @@
+:root {
+  color-scheme: dark; --color-mask-solid:var(--color-paper); --color-field-edge:#8d799a; --display-weight: 400; --color-accent-hover: #e2c68d; --color-success-paper: #192b26; --color-nav: #1c1524; --color-shade: #100c16bc; --color-disabled: #352b40; --color-transparent: transparent;
+  --bg: var(--color-paper); --ink: var(--color-accent-ink); --cream: var(--color-ink); --muted: var(--color-muted); --gold: var(--color-accent); --gold-bright: var(--color-ink); --line: var(--color-rule); --serif: var(--font-display); --sans: var(--font-body);
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 2.5rem; --text-display: clamp(2.4rem, 4.6vw, 4.5rem); --text-section: clamp(2rem, 3.5vw, 3rem); --text-title: 1.4rem; --text-lead: 1.125rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: #f4aab8; --color-success: #c4e3cc;
+  --container: 1200px; --gutter: 48px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  --color-paper: #100c16; --color-paper-2: #1c1524; --color-paper-3: #2a2035;
+  --color-ink: #f3ede4; --color-ink-2: #e0d5e6; --color-muted: #bdb0c7;
+  --color-rule: #51415f;
+  --color-accent: #d3b477; --color-accent-ink: #21172a; --color-focus: #ead7af;
+  --font-display: "Bodoni 72", Georgia, serif; --font-body: "Segoe UI", system-ui, sans-serif; --font-outlier: var(--font-body);
+  --radius-card: 16px; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: none;
+  --tracking-display: -0.02em;
+}
