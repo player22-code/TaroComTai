@@ -39,3 +39,9 @@ A ilustração agora se mistura ao fundo por máscaras graduais nas bordas. `cat
 A animação dispõe de pausa manual, respeita redução de movimento e para quando a cena fica fora da tela, a aba é ocultada ou o usuário abre outra seção. O quadro original continua disponível sem JavaScript, sem canvas ou em caso de falha no carregamento da arte extra. Nenhuma dependência nova é necessária em produção.
 
 `tests/cat-scene.cjs` passou em 390 e 1280 pixels: comparação de pixels demonstra fundo estacionário, respiração no peito, fechamento efetivo dos olhos, pausa/retomada, redução de movimento, navegação e fallback sem a arte extra. A suíte completa `tests/design-flow.cjs` voltou a passar nas cinco larguras. Hallmark render: zero FAIL, zero REFLEX e zero WARN.
+
+## Seleção deslizante dos planos
+
+`plan-indicator.js` move uma única superfície decorativa entre os botões reais. O destaque desliza na vertical em telas pequenas e na horizontal em telas grandes, com transição de 360 ms baseada somente em `transform`. Cliques durante o movimento retomam da posição visual atual. O total e `aria-pressed` mudam imediatamente, sem esperar a animação. O efeito de salto das cartas foi removido.
+
+ResizeObserver mantém o destaque alinhado após mudanças de layout, e a preferência de redução de movimento aplica a seleção diretamente. `tests/plan-indicator.cjs` passou em 390 e 1280 pixels: posições intermediárias reais, reversão durante a transição, alinhamento final, teclado, redimensionamento, redução de movimento e valores. A suíte completa de fluxo voltou a passar nas cinco larguras.
