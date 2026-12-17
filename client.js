@@ -1,3 +1,4 @@
+import {initCatScene} from './cat-scene.js?v=cat-22';
 import { $,api,ready,money,date,node,busy } from './common.js?v=17';
 import {config} from './config.js';
 import {initMotion,afterPage,navigate,revealReading} from './motion.js?v=19';
@@ -92,7 +93,7 @@ async function restorePayment(){
  }catch(e){appError.textContent='Não foi possível localizar o pagamento nesta conta. '+e.message;}
 }
 
-setupPlans();syncPlan();initMotion();$('authBack').addEventListener('click',()=>{if(emailToken)emailToken='';authNext='home';store.del(intentKey);if(profile)go('home');else guestMode()});$('toastClose').addEventListener('click',()=>$('siteToast').hidden=true);$('toastOpen').addEventListener('click',()=>{$('siteToast').hidden=true;route('history')});
+setupPlans();syncPlan();initMotion();initCatScene();$('authBack').addEventListener('click',()=>{if(emailToken)emailToken='';authNext='home';store.del(intentKey);if(profile)go('home');else guestMode()});$('toastClose').addEventListener('click',()=>$('siteToast').hidden=true);$('toastOpen').addEventListener('click',()=>{$('siteToast').hidden=true;route('history')});
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>route(b.dataset.go)));$('hire').addEventListener('click',openReadingFromButton);$('choosePlan').addEventListener('click',()=>route('order'));$('refresh').addEventListener('click',()=>busy($('refresh'),load,appError));$('menuToggle').addEventListener('click',()=>menuOpen($('siteMenu').hidden));$('menuShade').addEventListener('click',()=>menuOpen(false));$('closeMenu').addEventListener('click',()=>menuOpen(false));$('pageBack').addEventListener('click',()=>{if(activePage==='order'&&!$('orderConfirm').hidden)setOrderStep(false);else route(activePage==='order'?'plansPage':'home')});document.addEventListener('keydown',e=>{if(e.key==='Escape')menuOpen(false)});document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{historyFilter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderHistory()}));$('profilePassword').addEventListener('click',()=>{authView('forgotForm');$('forgotEmail').value=profile?.email||''});
 $('showRegister').addEventListener('click',()=>authView('emailForm'));
 $('showForgot').addEventListener('click',()=>authView('forgotForm'));

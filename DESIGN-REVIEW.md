@@ -31,3 +31,11 @@ Para repetir: Node com Playwright e Chromium instalado em `/usr/bin/chromium`; s
 Os valores, descrições dos planos e textos de consentimento e privacidade são os originais. Ajustes de apresentação: título inteiro em fonte romana, retirada de setas decorativas, `Continuar por R$ …`, `Entrar para ver leituras` e pontuação do rodapé da oferta. Removidas as chamadas redundantes `Um momento para você`, `Simples, do início ao fim` e `01 / Sua escolha`.
 
 Foi usada somente a ilustração existente. Novas imagens, depoimentos e métricas não foram inventados. Um arquivo maior da mesma ilustração permitiria mais nitidez em telas de alta densidade.
+
+## Gato integrado ao cenário
+
+A ilustração agora se mistura ao fundo por máscaras graduais nas bordas. `cat-scene.js` preserva a imagem original como plano de fundo e compõe somente o recorte do gato com respiração de amplitude inferior a 1%. Lua, velas e carta permanecem paradas. A arte adicional `assets/tai-blink.webp` foi editada a partir da ilustração original; apenas as duas pequenas regiões dos olhos são usadas nas piscadas, preservando o restante do rosto e da cena.
+
+A animação dispõe de pausa manual, respeita redução de movimento e para quando a cena fica fora da tela, a aba é ocultada ou o usuário abre outra seção. O quadro original continua disponível sem JavaScript, sem canvas ou em caso de falha no carregamento da arte extra. Nenhuma dependência nova é necessária em produção.
+
+`tests/cat-scene.cjs` passou em 390 e 1280 pixels: comparação de pixels demonstra fundo estacionário, respiração no peito, fechamento efetivo dos olhos, pausa/retomada, redução de movimento, navegação e fallback sem a arte extra. A suíte completa `tests/design-flow.cjs` voltou a passar nas cinco larguras. Hallmark render: zero FAIL, zero REFLEX e zero WARN.
