@@ -5,7 +5,8 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const q=s=>root.querySelector(s), canvas=q('canvas'), ctx=canvas.getContext('2d'), status=q('.raffle-status'), result=q('.raffle-result');
 let state=null, offset=0, timer=0, frame=0, pending=false, dirty=false, newMode=false, renderedRevision='', generation=0, lastError='';
 const current=()=>state?.round, active=()=>admin?!$('dashboard').hidden:root.open;
-let selectedAccounts=[],detailAccount=null,searchGeneration=0,searchTimer=0,searchOffset=0,searchResults=[],replay=null,noticeRows=[],noticeBusy=false,noticeShown=null;
+let selectedAccounts=[],searchGeneration=0,searchTimer=0,searchOffset=0,searchResults=[],replay=null,noticeRows=[],noticeBusy=false,noticeShown=null;
+let loaded=false,readSerial=0,activeRead=0,mutationVersion=0,pendingAction='';
 const displayDate=v=>new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(v));
 const make=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el};
 const getLocal=k=>{try{return localStorage.getItem(k)}catch{return null}};
@@ -56,52 +57,102 @@ function phase(r){return !r?'empty':r.winner_index==null?r.scheduled_at?'schedul
 function beginReplay(r){if(admin||!r||r.winner_index==null||replay?.id===r.id||replayed.has(r.id)||getLocal('taiRafflePlayed:'+r.id))return;replayed.add(r.id);setLocal('taiRafflePlayed:'+r.id,'1');if(!reduce.matches)replay={id:r.id,start:performance.now()};}
 function paint(){
  const r=current(),real=phase(r);if(replay&&replay.id!==r?.id)replay=null;if(replay&&performance.now()-replay.start>=8000)replay=null;const p=replay?'spinning':real;const animationTime=replay?Date.parse(r.starts_at)+performance.now()-replay.start:reduce.matches&&p==='spinning'?Date.parse(r.starts_at):now();canvas.style.transform='rotate('+angleFor(r,animationTime)+'deg)';
- const msg=p==='empty'?'Nenhum sorteio disponível no momento.':p==='waiting'?'Aguardando a administradora iniciar.':p==='scheduled'?'Agendado para '+displayDate(r.scheduled_at)+' (Brasília).':p==='spinning'?'Sorteio em andamento…':'Sorteio concluído.';
+ const msg=p==='empty'?(admin?'Crie seu primeiro sorteio abaixo.':'Nenhum sorteio disponível no momento.'):p==='waiting'?'Aguardando a administradora iniciar.':p==='scheduled'?'Agendado para '+displayDate(r.scheduled_at)+' (Brasília).':p==='spinning'?'Sorteio em andamento…':'Sorteio concluído.';
  if(!lastError&&status.textContent!==msg)status.textContent=msg;
  const winner=p==='done'?'Vencedor: '+r.names[r.winner_index]:'';
  if(result.textContent!==winner)result.textContent=winner;
  result.classList.toggle('has-winner',!!winner);
  if(!admin)$('raffleTitle').textContent=r?.title||'Sorteios';
  if(admin){
-  const locked=p==='spinning'||p==='scheduled'||(p==='done'&&!newMode);
-  $('raffleName').disabled=locked;$('raffleSearch').disabled=locked;$('raffleDate').disabled=locked||dirty||newMode||p!=='waiting';$('raffleSchedule').disabled=pending||locked||dirty||newMode||p!=='waiting';$('raffleSelected').querySelectorAll('button').forEach(b=>b.disabled=locked);$('raffleAccountDetail').querySelectorAll('button').forEach(b=>b.disabled=locked);
+  const locked=!loaded||pending||p==='spinning'||p==='scheduled'||(p==='done'&&!newMode);
+  $('raffleName').disabled=locked;$('raffleSearch').disabled=!loaded||pending;
+  $('raffleDate').disabled=locked||dirty||newMode||p!=='waiting';$('raffleSchedule').disabled=locked||dirty||newMode||p!=='waiting';
+  $('raffleSelected').querySelectorAll('button').forEach(b=>b.disabled=locked);
+  syncAccountButtons();
+  $('raffleForm').setAttribute('aria-busy',String(pending));
+  $('raffleSchedule').textContent=pendingAction==='schedule'?'Agendando…':'Agendar sorteio';
+  $('raffleDraw').textContent=pendingAction==='draw'?'Iniciando…':'Sortear agora';
+  const hint=$('raffleScheduleHint');
+  hint.textContent=!loaded?'Carregando sorteio…':dirty||newMode||p==='empty'?'Salve o título e os participantes primeiro.':p==='waiting'?'Sorteio salvo. Escolha a data e hora ou use Sortear agora.':p==='scheduled'?'Sorteio agendado. A lista de participantes está bloqueada.':p==='spinning'?'Sorteio em andamento.': 'Para criar outro sorteio, toque em Novo sorteio.';
   const w=$('raffleWinnerAccount');const winnerAccount=r?.winner_account;const emailLabels={sent:'Enviado',pending:'Aguardando envio',failed:'Falha no envio',no_email:'Conta sem e-mail'};const winnerKey=winnerAccount?winnerAccount.id+':'+r.email_status:'';if(w.dataset.key!==winnerKey){w.dataset.key=winnerKey;w.replaceChildren();if(winnerAccount){w.append(make('strong','Conta vencedora'),make('p',winnerAccount.name),make('p','E-mail: '+(winnerAccount.email||'Não informado')),make('p','Telefone: '+(winnerAccount.phone||'Não informado')),make('p','Aviso por e-mail: '+(emailLabels[r.email_status]||'Preparando')));}}w.hidden=!winnerAccount;
-  $('raffleSave').disabled=pending||locked;
-  $('raffleDraw').disabled=pending||p!=='waiting'||dirty||newMode;
+  $('raffleSave').disabled=locked;
+  $('raffleSave').textContent=['new','save'].includes(pendingAction)?'Salvando…':'Salvar sorteio';
+  $('raffleDraw').disabled=locked||p!=='waiting'||dirty||newMode;
   $('raffleNew').hidden=p!=='done'||newMode;
   $('raffleNew').disabled=pending;
  }
  if(p==='spinning'&&active()&&!document.hidden){frame=requestAnimationFrame(paint)}else frame=0;
 }
-function apply(d){state=d;lastError='';updateLists();beginReplay(current());if(frame)cancelAnimationFrame(frame);frame=0;paint()}
+function apply(d){state=d;loaded=true;lastError='';updateLists();beginReplay(current());if(frame)cancelAnimationFrame(frame);frame=0;paint()}
 function report(e){lastError=e.message||'Não foi possível carregar.';status.textContent=lastError;if(admin)$('raffleError').textContent=lastError}
 async function refresh(){
- if(pending||!active()||document.hidden)return;
- pending=true;const g=generation;
- try{const d=await request(admin?'admin_read':'read');if(g===generation&&active())apply(d)}
- catch(e){if(g===generation&&active())report(e)}
- finally{pending=false;if(g===generation&&active()&&admin){if(frame)cancelAnimationFrame(frame);paint()}}
+ if(pending||activeRead||!active()||document.hidden)return;
+ const read=++readSerial,g=generation,version=mutationVersion;activeRead=read;
+ const valid=()=>g===generation&&version===mutationVersion&&!pending&&active();
+ try{const d=await request(admin?'admin_read':'read');if(valid())apply(d)}
+ catch(e){if(valid())report(e)}
+ finally{if(activeRead===read)activeRead=0;if(valid()&&admin){if(frame)cancelAnimationFrame(frame);paint()}}
 }
-function stop(){replay=null;generation++;clearInterval(timer);timer=0;if(frame)cancelAnimationFrame(frame);frame=0}
-function start(){stop();renderedRevision='';lastError='';status.textContent='Carregando…';drawWheel(null);canvas.style.transform='none';refresh();timer=setInterval(refresh,2000)}
+function stop(){replay=null;generation++;activeRead=0;loaded=false;clearInterval(timer);timer=0;if(frame)cancelAnimationFrame(frame);frame=0}
+function start(){stop();renderedRevision='';lastError='';status.textContent='Carregando…';drawWheel(null);canvas.style.transform='none';if(admin)paint();refresh();timer=setInterval(refresh,admin?5000:2000)}
 function payload(){const r=current();return {id:r?.id||null,revision:r?.revision||null}}
+function clearAdminFeedback(){if(admin){$('raffleError').textContent='';$('raffleFeedback').textContent=''}}
 async function mutate(action,data){
- if(pending)return;pending=true;$('raffleError').textContent='';lastError='';paint();
- try{const d=await request(action,data);dirty=false;newMode=false;renderedRevision='';apply(d)}
- catch(e){report(e)}
- finally{pending=false;if(frame)cancelAnimationFrame(frame);paint()}
+ if(pending||!loaded)return;
+ pending=true;pendingAction=action;mutationVersion++;clearAdminFeedback();lastError='';paint();
+ try{
+  const d=await request(action,data);dirty=false;newMode=false;renderedRevision='';apply(d);
+  $('raffleFeedback').textContent=action==='schedule'?'Sorteio agendado com sucesso!':action==='draw'?'Sorteio iniciado!':'Sorteio salvo! Agora você pode agendar ou sortear.';
+ }catch(e){report(e)}
+ finally{pending=false;pendingAction='';if(frame)cancelAnimationFrame(frame);paint()}
 }
 
-function renderSelected(){if(!admin)return;const list=$('raffleSelected');list.replaceChildren(...selectedAccounts.map(a=>{const li=make('li');li.append(make('span',a.name+' · '+(a.email||a.phone||'Conta sem contato')));const b=make('button','Remover');b.type='button';b.addEventListener('click',()=>{if(!editable())return;selectedAccounts=selectedAccounts.filter(x=>x.id!==a.id);dirty=true;renderSelected();paint()});li.append(b);return li}));$('raffleSelectedCount').textContent=selectedAccounts.length+' selecionados';}
-function editable(){return newMode||['empty','waiting'].includes(phase(current()))}
+function renderSelected(){
+ if(!admin)return;
+ const list=$('raffleSelected');
+ list.replaceChildren(...selectedAccounts.map(a=>{
+  const li=make('li');li.append(make('span',a.name));
+  const b=make('button','Remover');b.type='button';b.addEventListener('click',()=>{if(!editable())return;selectedAccounts=selectedAccounts.filter(x=>x.id!==a.id);dirty=true;clearAdminFeedback();renderSelected();paint()});li.append(b);return li
+ }));
+ $('raffleSelectedCount').textContent=selectedAccounts.length+' participante'+(selectedAccounts.length===1?'':'s')+' selecionado'+(selectedAccounts.length===1?'':'s')+(selectedAccounts.length<2?' · mínimo de 2':'');
+}
+function editable(){return loaded&&!pending&&(newMode||['empty','waiting'].includes(phase(current())))}
+function syncAccountButtons(){
+ if(!admin)return;
+ root.querySelectorAll('[data-add-account]').forEach(b=>{
+  const selected=selectedAccounts.some(a=>a.id===b.dataset.addAccount);
+  b.textContent=selected?'Adicionado':b.dataset.detailButton==='true'?'Adicionar à roleta':'Adicionar';
+  b.disabled=selected||!editable();
+ });
+}
+function addAccount(a){
+ if(!editable()||selectedAccounts.some(x=>x.id===a.id))return;
+ if(selectedAccounts.length>=80){$('raffleError').textContent='Limite de 80 contas.';return;}
+ selectedAccounts.push(a);dirty=true;clearAdminFeedback();renderSelected();paint()
+}
 async function searchAccounts(append=false){
  if(!admin||!active())return;const g=++searchGeneration,query=$('raffleSearch').value.trim();const offset=append?searchOffset:0;$('raffleSearchStatus').textContent='Buscando contas…';
- try{const d=await request('accounts',{q:query,offset});if(g!==searchGeneration)return;searchResults=append?[...searchResults,...d.accounts]:d.accounts;searchOffset=offset+d.accounts.length;
- $('raffleAccounts').replaceChildren(...searchResults.map(a=>{const b=make('button',null,'raffle-account-option');b.type='button';b.append(make('strong',a.name),make('small',a.email||a.phone||'Sem contato'));b.addEventListener('click',()=>showAccount(a.id));return b}));$('raffleMore').hidden=d.accounts.length<100;$('raffleSearchStatus').textContent=searchResults.length?searchResults.length+' contas encontradas':'Nenhuma conta encontrada.';
+ try{
+  const d=await request('accounts',{q:query,offset});if(g!==searchGeneration||!active())return;searchResults=append?[...searchResults,...d.accounts]:d.accounts;searchOffset=offset+d.accounts.length;
+  $('raffleAccounts').replaceChildren(...searchResults.map(a=>{
+   const row=make('div',null,'raffle-account-row');
+   const info=make('button',null,'raffle-account-info');info.type='button';info.setAttribute('aria-label','Ver informações da conta de '+a.name);info.append(make('strong',a.name),make('small',a.email||a.phone||'Sem contato'));info.addEventListener('click',()=>showAccount(a.id));
+   const add=make('button','Adicionar','raffle-account-add');add.type='button';add.dataset.addAccount=a.id;add.addEventListener('click',()=>addAccount(a));
+   row.append(info,add);return row
+  }));
+  $('raffleMore').hidden=d.accounts.length<100;$('raffleSearchStatus').textContent=searchResults.length?searchResults.length+' contas encontradas':'Nenhuma conta encontrada.';
+  syncAccountButtons();
  }catch(e){if(g===searchGeneration)$('raffleSearchStatus').textContent=e.message}
 }
 let detailGeneration=0;
-async function showAccount(id){const seq=++detailGeneration;const panel=$('raffleAccountDetail');panel.hidden=false;panel.replaceChildren(make('p','Carregando conta…'));try{const d=await request('account',{id});if(seq!==detailGeneration)return;const a=d.account;if(!a)throw Error('Conta não encontrada.');detailAccount=a;panel.replaceChildren(make('strong',a.name),make('p','E-mail: '+(a.email||'Não informado')),make('p','Telefone: '+(a.phone||'Não informado')),make('p','Cadastro: '+displayDate(a.created_at)),make('p','Consultas: '+a.orders));const b=make('button',selectedAccounts.some(x=>x.id===a.id)?'Já selecionada':'Adicionar à roleta','secondary');b.type='button';b.disabled=!editable()||selectedAccounts.some(x=>x.id===a.id);b.addEventListener('click',()=>{if(!editable()||selectedAccounts.some(x=>x.id===a.id))return;if(selectedAccounts.length>=80){$('raffleError').textContent='Limite de 80 contas.';return;}selectedAccounts.push(a);dirty=true;renderSelected();b.disabled=true;b.textContent='Já selecionada';paint()});panel.append(b)}catch(e){if(seq===detailGeneration)panel.replaceChildren(make('p',e.message))}}
+async function showAccount(id){
+ const seq=++detailGeneration;const panel=$('raffleAccountDetail');panel.hidden=false;panel.replaceChildren(make('p','Carregando conta…'));
+ try{
+  const d=await request('account',{id});if(seq!==detailGeneration||!active())return;const a=d.account;if(!a)throw Error('Conta não encontrada.');
+  panel.replaceChildren(make('strong',a.name),make('p','E-mail: '+(a.email||'Não informado')),make('p','Telefone: '+(a.phone||'Não informado')),make('p','Cadastro: '+displayDate(a.created_at)),make('p','Consultas: '+a.orders));
+  const b=make('button','Adicionar à roleta','secondary');b.type='button';b.dataset.addAccount=a.id;b.dataset.detailButton='true';b.addEventListener('click',()=>addAccount(a));panel.append(b);syncAccountButtons()
+ }catch(e){if(seq===detailGeneration)panel.replaceChildren(make('p',e.message))}
+}
 function renderNotices(){
  if(admin)return;
  const unseen=noticeRows.filter(x=>!x.seen);
@@ -118,13 +169,20 @@ if(admin){
  const dashboard=$('dashboard');let wasVisible=false;
  const obs=new MutationObserver(()=>{const show=!dashboard.hidden;if(show===wasVisible)return;wasVisible=show;if(show){start();searchAccounts()}else{stop();state=null;dirty=false;newMode=false}});
  obs.observe(dashboard,{attributes:true,attributeFilter:['hidden']});if(!dashboard.hidden){wasVisible=true;start();searchAccounts()}
- $('raffleForm').addEventListener('input',()=>{dirty=true;if(frame)cancelAnimationFrame(frame);paint()});
- $('raffleForm').addEventListener('submit',e=>{e.preventDefault();if(selectedAccounts.length<2){$('raffleError').textContent='Selecione pelo menos duas contas.';return}mutate(newMode?'new':'save',{...payload(),title:$('raffleName').value.trim(),account_ids:selectedAccounts.map(a=>a.id)})});
+ $('raffleName').addEventListener('input',()=>{dirty=true;clearAdminFeedback();if(frame)cancelAnimationFrame(frame);paint()});
+ $('raffleForm').addEventListener('submit',e=>{
+  e.preventDefault();if(!editable())return;
+  const title=$('raffleName').value.trim();
+  if(!title){$('raffleError').textContent='Informe um título para o sorteio.';$('raffleName').focus();return}
+  if(selectedAccounts.length<2){$('raffleError').textContent='Adicione pelo menos duas contas antes de salvar.';return}
+  mutate(newMode?'new':'save',{...payload(),title,account_ids:selectedAccounts.map(a=>a.id)})
+ });
  $('raffleDraw').addEventListener('click',()=>{if(!dirty&&phase(current())==='waiting'&&confirm('Iniciar o sorteio? O resultado será registrado e não poderá ser alterado.'))mutate('draw',payload())});
- $('raffleNew').addEventListener('click',()=>{newMode=true;dirty=true;$('raffleName').value='';selectedAccounts=[];renderSelected();paint();$('raffleName').focus()});
+ $('raffleNew').addEventListener('click',()=>{newMode=true;dirty=true;clearAdminFeedback();$('raffleName').value='';$('raffleDate').value='';selectedAccounts=[];renderSelected();paint();$('raffleName').focus()});
+ $('raffleSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(searchTimer);searchAccounts()}});
  $('raffleSearch').addEventListener('input',()=>{clearTimeout(searchTimer);searchGeneration++;searchTimer=setTimeout(()=>searchAccounts(),250)});$('raffleMore').addEventListener('click',()=>searchAccounts(true));
  $('raffleSchedule').addEventListener('click',()=>{const v=$('raffleDate').value;if(!v){$('raffleError').textContent='Escolha data e hora.';return}const d=new Date(v+'-03:00');if(!Number.isFinite(d.getTime())||d.getTime()<=now()){$('raffleError').textContent='Escolha um horário futuro.';return}if(confirm('Agendar para '+displayDate(d)+' (Brasília)? A lista será bloqueada.'))mutate('schedule',{...payload(),scheduled_at:d.toISOString()})});
- $('raffleAdminRefresh').addEventListener('click',()=>{if(dirty&&!confirm('Descartar alterações não salvas?'))return;dirty=false;newMode=false;renderedRevision='';refresh()});
+ $('raffleAdminRefresh').addEventListener('click',()=>{if(dirty&&!confirm('Descartar alterações não salvas?'))return;dirty=false;newMode=false;clearAdminFeedback();renderedRevision='';refresh()});
 }else{
  const open=()=>{if(!root.open){root.showModal();start()}refreshNotices()};$('raffleFab').addEventListener('click',open);$('raffleWinOpen').addEventListener('click',()=>{$('raffleWinNotice').hidden=true;open()});$('raffleWinDismiss').addEventListener('click',()=>{if(noticeShown)markSeen(noticeShown)});setInterval(refreshNotices,10000);refreshNotices();
  $('raffleClose').addEventListener('click',()=>root.close());root.addEventListener('close',stop);
