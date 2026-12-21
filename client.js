@@ -1,15 +1,30 @@
 import { $,api,ready,money,date,node,busy } from './common.js?v=17';
 import {config} from './config.js';
 import {initMotion,afterPage,navigate,revealReading} from './motion.js?v=19';
-const prices={1:1000,2:1500,3:2000};let selected=1,activePage='home',historyFilter='all',pendingQuestions=[],token=localStorage.getItem('taiCustomerToken')||'',user=null,profile=null,rows=[],draftCount=0;
+const MAX_READINGS=20,prices=Object.freeze(Object.fromEntries(Array.from({length:MAX_READINGS},(_,i)=>[i+1,1000+i*500])));let selected=1,activePage='home',historyFilter='all',pendingQuestions=[],token=localStorage.getItem('taiCustomerToken')||'',user=null,profile=null,rows=[],draftCount=0;
 const authError=$('authError'),appError=$('appError');
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 let authNext='home',historyReady=false,loadTask=null,toastTimer=0;
 const intentKey='tai17Intent',resumeKey=()=>profile?'tai17Resume:'+profile.id:'',draftKey=()=>profile&&payment?.id?'tai17Draft:'+profile.id+':'+payment.id:'';
 function readJSON(k){if(!k)return null;try{return JSON.parse(store.get(k)||'null')}catch{return null}}
 function intent(next){authNext=next;store.set(intentKey,JSON.stringify({page:next,count:selected,at:Date.now()}))}
-function restoreIntent(){const x=readJSON(intentKey);store.del(intentKey);if(x&&Date.now()-x.at<86400000&&['order','profile','history'].includes(x.page)){if(prices[x.count])selected=x.count;return x.page}return authNext}
-function syncPlan(){document.querySelectorAll('.plan').forEach(x=>x.setAttribute('aria-pressed',String(Number(x.dataset.count)===selected)));$('planTotal').textContent=money(prices[selected]);$('choosePlan').textContent='Continuar · '+money(prices[selected])+' →'}
+function restoreIntent(){const x=readJSON(intentKey);store.del(intentKey);if(x&&Date.now()-x.at<86400000&&['order','profile','history'].includes(x.page)){if(Number.isInteger(x.count)&&prices[x.count])selected=x.count;return x.page}return authNext}
+function syncPlan(){
+ document.querySelectorAll('.plan').forEach(x=>x.setAttribute('aria-pressed',String(Number(x.dataset.count)===selected)));
+ $('readingCount').textContent=String(selected);
+ $('readingCountUnit').textContent=selected===1?'tiragem':'tiragens';
+ $('readingMinus').disabled=selected<=1;
+ $('readingPlus').disabled=selected>=MAX_READINGS;
+ $('quantityPicker').classList.toggle('custom-quantity',selected>3);
+ $('quantityHint').textContent=selected===MAX_READINGS?'Limite de 20 tiragens por pedido.':selected>3?money((selected-3)*500)+' em tiragens adicionais':'A partir da 4ª tiragem, + '+money(500)+' cada.';
+ $('planTotal').textContent=money(prices[selected]);
+ $('planTotalLabel').textContent='Total · '+selected+(selected===1?' tiragem':' tiragens');
+ $('choosePlan').textContent='Continuar · '+money(prices[selected])+' →'
+}
+function setReadingCount(value){
+ if(!Number.isInteger(value))return;
+ selected=Math.max(1,Math.min(MAX_READINGS,value));syncPlan();
+}
 function guestMode(){profile=null;user=null;rows=[];historyReady=false;$('gate').hidden=true;$('app').hidden=false;$('bottomNav').hidden=false;$('guestLogin').hidden=false;$('recent').replaceChildren(node('p','Entre para acompanhar suas consultas e respostas.','note'));go('home')}
 function toast(msg){clearTimeout(toastTimer);$('toastText').textContent=msg;$('siteToast').hidden=false;toastTimer=setTimeout(()=>$('siteToast').hidden=true,9000)}
 function skeleton(target){if(target.children.length&&target.querySelector('.reading'))return;target.setAttribute('aria-busy','true');target.replaceChildren(...[1,2].map(()=>{const a=node('div',null,'skeleton-row');a.setAttribute('aria-hidden','true');a.append(node('i'),node('div'));return a}))}
@@ -20,7 +35,7 @@ function clearPrivateDrafts(){if(!profile)return;try{const prefix='tai17Draft:'+
 
 function authView(view){$('gate').hidden=false;$('app').hidden=true;$('bottomNav').hidden=true;stopPaymentPoll();window.scrollTo(0,0);for(const id of ['phoneForm','profileForm','emailForm','forgotForm','resetForm','linkForm'])$(id).hidden=id!==view;authError.textContent=''}
 
-function setupPlans(){const desc=['Objetiva e direta.','Aprofunde sua análise.','Visão mais completa.'];for(let i=1;i<=3;i++){const b=node('button',null,'plan');b.type='button';b.dataset.count=i;b.setAttribute('aria-pressed',String(i===selected));const c=node('span',null,'cards');c.setAttribute('aria-hidden','true');for(let k=0;k<i;k++){const card=node('i',null,'tarot-card');card.append(node('span',['☉','☾','✧'][i-1]));c.append(card)}const info=node('span',null,'plan-info');info.append(node('strong',i+(i===1?' Pergunta':' Perguntas')),node('small',desc[i-1]),node('em',money(prices[i])));b.append(c,info,node('span',null,'radio-mark'));b.addEventListener('click',()=>{selected=i;syncPlan();if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&b.animate)b.querySelectorAll('.tarot-card').forEach((card,k)=>{const angle=[-10,5,13][k];card.animate([{transform:'translateY(3px) rotate(0deg) scale(.96)'},{transform:'translateY(-4px) rotate('+angle+'deg) scale(1.05)'},{transform:'translateY(0) rotate('+angle+'deg) scale(1)'}],{duration:320,delay:k*30,easing:'cubic-bezier(.22,.75,.2,1)'})})});$('plans').append(b)}}
+function setupPlans(){const desc=['Objetiva e direta.','Aprofunde sua análise.','Visão mais completa.'];for(let i=1;i<=3;i++){const b=node('button',null,'plan');b.type='button';b.dataset.count=i;b.setAttribute('aria-pressed',String(i===selected));const c=node('span',null,'cards');c.setAttribute('aria-hidden','true');for(let k=0;k<i;k++){const card=node('i',null,'tarot-card');card.append(node('span',['☉','☾','✧'][i-1]));c.append(card)}const info=node('span',null,'plan-info');info.append(node('strong',i+(i===1?' tiragem':' tiragens')),node('small',desc[i-1]),node('em',money(prices[i])));b.append(c,info,node('span',null,'radio-mark'));b.addEventListener('click',()=>{setReadingCount(i);if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&b.animate)b.querySelectorAll('.tarot-card').forEach((card,k)=>{const angle=[-10,5,13][k];card.animate([{transform:'translateY(3px) rotate(0deg) scale(.96)'},{transform:'translateY(-4px) rotate('+angle+'deg) scale(1.05)'},{transform:'translateY(0) rotate('+angle+'deg) scale(1)'}],{duration:320,delay:k*30,easing:'cubic-bezier(.22,.75,.2,1)'})})});$('plans').append(b)}}
 function menuOpen(open){$('siteMenu').hidden=!open;$('menuShade').hidden=!open;$('menuToggle').setAttribute('aria-expanded',String(open));}
 function go(id){if(!profile&&!['home','plansPage'].includes(id)){intent(id);authView('phoneForm');return;}const allowed=['home','plansPage','order','history','profile'];if(!allowed.includes(id))return;$('gate').hidden=true;$('app').hidden=false;$('bottomNav').hidden=false;activePage=id;allowed.forEach(x=>$(x).hidden=x!==id);menuOpen(false);$('menuToggle').hidden=true;$('pageBack').hidden=id==='home';document.querySelectorAll('.nav button[data-go],.bottom-nav button[data-go]').forEach(b=>{if(b.dataset.go===(id==='order'?'plansPage':id))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});if(id==='plansPage')syncPlan();if(id==='order'){enterPayment()}else{stopPaymentPoll()}if(id==='history')$('readingDot').hidden=true;if(profile&&(id==='history'||id==='home'))load().catch(e=>appError.textContent=e.message);window.scrollTo({top:0,left:0,behavior:'instant'});afterPage(id)}
 function route(id,shared=false){if(!profile&&!['home','plansPage'].includes(id)){go(id);return;}navigate(id,activePage,()=>go(id),{shared})}
@@ -136,7 +151,7 @@ async function restorePayment(){
  }catch(e){appError.textContent='Não foi possível localizar o pagamento nesta conta. '+e.message;}
 }
 
-setupPlans();syncPlan();initMotion();$('authBack').addEventListener('click',()=>{if(emailToken)emailToken='';authNext='home';store.del(intentKey);if(profile)go('home');else guestMode()});$('toastClose').addEventListener('click',()=>$('siteToast').hidden=true);$('toastOpen').addEventListener('click',()=>{$('siteToast').hidden=true;route('history')});
+setupPlans();syncPlan();$('readingMinus').addEventListener('click',()=>setReadingCount(selected-1));$('readingPlus').addEventListener('click',()=>setReadingCount(selected+1));initMotion();$('authBack').addEventListener('click',()=>{if(emailToken)emailToken='';authNext='home';store.del(intentKey);if(profile)go('home');else guestMode()});$('toastClose').addEventListener('click',()=>$('siteToast').hidden=true);$('toastOpen').addEventListener('click',()=>{$('siteToast').hidden=true;route('history')});
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>route(b.dataset.go)));$('hire').addEventListener('click',openReadingFromButton);$('choosePlan').addEventListener('click',()=>route('order'));$('refresh').addEventListener('click',()=>busy($('refresh'),load,appError));$('menuToggle').addEventListener('click',()=>menuOpen($('siteMenu').hidden));$('menuShade').addEventListener('click',()=>menuOpen(false));$('closeMenu').addEventListener('click',()=>menuOpen(false));$('pageBack').addEventListener('click',()=>{if(activePage==='order'&&!$('orderConfirm').hidden)setOrderStep(false);else route(activePage==='order'?'plansPage':'home')});document.addEventListener('keydown',e=>{if(e.key==='Escape')menuOpen(false)});document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{historyFilter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderHistory()}));$('profilePassword').addEventListener('click',()=>{authView('forgotForm');$('forgotEmail').value=profile?.email||''});
 $('showRegister').addEventListener('click',()=>authView('emailForm'));
 $('showForgot').addEventListener('click',()=>authView('forgotForm'));

@@ -119,3 +119,22 @@ html:has(body.customer){font-size:16px;scroll-behavior:auto;overscroll-behavior-
 @media(min-width:700px){.customer .hero-image{aspect-ratio:1.65}.customer .hero h1{max-width:11em}.customer .hero p{font-size:1rem}.customer .how-it-works ol{display:grid;grid-template-columns:1fr 1fr;gap:0 1.25rem}}
 @media(max-width:350px){.customer .plan{grid-template-columns:3.5625rem minmax(0,1fr) 1.25rem;gap:0.5625rem;padding:0.6875rem}.customer .reading summary{gap:0.4375rem}.customer .status{font-size:0.5625rem}}
 @media(prefers-reduced-motion:reduce){.customer *,.customer *:before,.customer *:after{animation:none!important;transition:none!important}}
+
+/* Readings quantity is synchronized with the three preset cards. */
+.customer .quantity-picker{border:1px solid var(--line);background:#1b1424;border-radius:.75rem;padding:.9rem;margin:.2rem 0 1.1rem;transition:border-color .2s,background .2s,box-shadow .2s}
+.customer .quantity-picker.custom-quantity{border-color:#d7b679;background:linear-gradient(135deg,#30203e,#21182b);box-shadow:0 .3rem 1rem #0003}
+.customer .quantity-row{display:flex;justify-content:space-between;align-items:center;gap:.65rem;flex-wrap:wrap}
+.customer .quantity-copy{flex:1;min-width:8.25rem}
+.customer .quantity-copy h3{font:600 .92rem/1.3 var(--sans);color:var(--cream);margin:0}
+.customer .quantity-copy p{color:var(--muted);font:.72rem/1.4 var(--sans);margin:.23rem 0 0}
+.customer .quantity-stepper{display:flex;align-items:center;gap:.15rem;border:1px solid #62496f;background:#110c19;border-radius:.55rem;padding:.15rem;flex:none}
+.customer .quantity-stepper button{width:2.8rem;height:2.8rem;display:grid;place-items:center;padding:0;border:0;background:#2d2139;color:#f5dbae;border-radius:.42rem;font:500 1.45rem/1 var(--sans);touch-action:manipulation;transition:transform .15s,background .18s}
+.customer .quantity-stepper button:not(:disabled):hover{background:#473250}
+.customer .quantity-stepper button:not(:disabled):active{transform:scale(.9)}
+.customer .quantity-stepper button:disabled{opacity:.35;cursor:default}
+.customer .quantity-value{min-width:3.35rem;text-align:center;display:grid;gap:.05rem;justify-items:center;color:var(--cream);line-height:1.1;padding:.15rem}
+.customer .quantity-value strong{font:700 1.25rem/1 var(--sans);font-variant-numeric:tabular-nums}
+.customer .quantity-value small{font:.62rem/1.1 var(--sans);color:var(--muted)}
+.customer .quantity-hint{font:.75rem/1.5 var(--sans);color:#d7b679;margin:.7rem 0 0}
+@media(max-width:350px){.customer .quantity-picker{padding:.7rem}.customer .quantity-stepper{margin-left:auto}.customer .quantity-stepper button{width:2.6rem;height:2.6rem}}
+@media(prefers-reduced-motion:reduce){.customer .quantity-stepper button,.customer .quantity-picker{transition:none!important;transform:none!important}}
