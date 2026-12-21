@@ -98,7 +98,7 @@ async function openReadingFromButton(){
 }
 
 
-let payment=null,paymentBusy=false,paymentTimer=0;
+let payment=null,paymentBusy=false,paymentTimer=0,paymentRead=0,paymentReadSerial=0,paymentRevision=0;
 const returned=new URLSearchParams(location.search);
 let returnInfo=returned.get('checkout')==='return'&&returned.get('order_nsu')?{id:returned.get('order_nsu'),transaction:returned.get('transaction_nsu'),slug:returned.get('slug')}:null;
 async function paymentApi(action,payload={}){
@@ -111,7 +111,7 @@ function paymentView(b){
  $('paymentPanel').hidden=approved;$('orderQuestions').hidden=!approved;$('orderConfirm').hidden=true;$('stepQuestions').classList.toggle('current',!approved);$('stepConfirm').classList.toggle('current',approved);
  $('paymentPlan').textContent=selected+(selected===1?' pergunta':' perguntas')+' · '+money(prices[selected]);
  $('paymentStatus').textContent=b?.used?'Este pagamento já foi utilizado.':b?.url?'Aguardando confirmação do pagamento.':'Confirme o pagamento para liberar suas perguntas.';
- $('payButton').textContent=b?.url&&!b?.paid?'Continuar para o pagamento →':'Pague e faça suas perguntas →';$('checkPayment').hidden=!b?.id||approved;
+ $('checkPayment').hidden=!b?.id||approved;
  if(approved){clearInterval(paymentTimer);paymentTimer=0;prepare();if(!wasPaid){$('paidBanner').classList.remove('paid-pop');requestAnimationFrame(()=>$('paidBanner').classList.add('paid-pop'))}}
 }
 function stopPaymentPoll(){clearInterval(paymentTimer);paymentTimer=0;}
@@ -120,24 +120,24 @@ function pollPayment(){
  paymentTimer=setInterval(()=>{if(!document.hidden&&activePage==='order'&&!paymentBusy)refreshPayment().catch(()=>{});},5000);
 }
 async function refreshPayment(){
- if(paymentBusy||activePage!=='order'||!profile||$('app').hidden)return;
- const count=selected;paymentBusy=true;
+ if(paymentBusy||paymentRead||activePage!=='order'||!profile||$('app').hidden)return;
+ const count=selected,read=++paymentReadSerial,revision=paymentRevision;paymentRead=read;
  try{
   let b=returnInfo?.id?await paymentApi('status',{id:returnInfo.id}):payment?.paid&&!payment.used?await paymentApi('status',{id:payment.id}):(await paymentApi('list')).rows.find(x=>x.count===count&&!x.used&&(!x.retired||x.paid));
   if(returnInfo&&b?.id===returnInfo.id&&returnInfo.transaction&&returnInfo.slug&&!b.paid&&!b.used){
    b=await paymentApi('check',returnInfo);
   }
-  if(activePage!=='order'||selected!==count||$('app').hidden)return;
+  if(revision!==paymentRevision||paymentBusy||activePage!=='order'||selected!==count||$('app').hidden||(b&&b.count!==count))return;
   if(b?.paid&&!b.used){
    if(returnInfo?.id===b.id){returnInfo=null;history.replaceState(null,'',location.pathname);}
    if(!payment?.paid)paymentView(b);
   }else if(b?.used){paymentView(null);}
   else if(b&&!b.retired){paymentView(b);}else if(!returnInfo){paymentView(null);}
   if(!paymentTimer)pollPayment();
- }finally{paymentBusy=false;}
+ }finally{if(paymentRead===read)paymentRead=0;}
 }
 async function enterPayment(){
- stopPaymentPoll();payment=null;paymentView(null);
+ stopPaymentPoll();paymentRevision++;paymentRead=0;payment=null;paymentView(null);
  try{await refreshPayment();}catch(e){$('paymentStatus').textContent=e.message;}
 }
 async function restorePayment(){
@@ -167,11 +167,27 @@ $('showLogin').addEventListener('click',()=>authView('phoneForm'));
 $('phoneForm').addEventListener('submit',e=>{e.preventDefault();authError.textContent='';busy(e.submitter,async()=>{saveSession(await api('login',{email:$('loginEmail').value.trim(),password:$('loginPassword').value}));$('loginPassword').value='';await start()},authError)});
 $('profileForm').addEventListener('submit',e=>{e.preventDefault();authError.textContent='';busy(e.submitter,async()=>{if(!emailToken)throw new Error('Confirme seu e-mail antes de criar a conta.');await api('email_register_finish',{emailToken,name:$('name').value.trim(),password:$('regPassword').value});$('regPassword').value='';backLogin('Conta criada! Entre com seu e-mail e sua senha.')},authError)});
 $('orderForm').addEventListener('submit',e=>{e.preventDefault();if(!payment?.paid||payment.used){paymentView(payment);return;}$('orderError').textContent='';pendingQuestions=Array.from({length:selected},(_,i)=>$('q'+(i+1)).value.trim());if(pendingQuestions.some(q=>!q)){$('orderError').textContent='Preencha todas as perguntas.';return}const review=$('review');review.replaceChildren(node('h3',selected+(selected===1?' pergunta':' perguntas')+' · '+money(prices[selected])));pendingQuestions.forEach((q,i)=>{review.append(node('h3','Pergunta '+(i+1)),node('p',q,'question'))});setOrderStep(true);window.scrollTo(0,0)});
-$('payButton').addEventListener('click',()=>busy($('payButton'),async()=>{
- if(paymentBusy)return;
- paymentBusy=true;const count=selected;
- try{const b=await paymentApi('create',{count});if(activePage!=='order'||count!==selected||$('app').hidden)return;paymentView(b);if(!b.paid&&!b.used&&b.url){location.assign(b.url);}else if(!b.paid)throw Error('Não foi possível abrir a cobrança.');}finally{paymentBusy=false;}
-},$('paymentStatus')));
+async function openPaymentMethod(method){
+ if(paymentBusy||activePage!=='order'||!profile||$('app').hidden)return;
+ const count=selected,revision=++paymentRevision,methodName=method==='pix'?'Pix':'cartão de crédito';
+ paymentBusy=true;paymentRead=0;
+ const buttons=[$('payPix'),$('payCredit'),$('checkPayment')];
+ buttons.forEach(b=>b.disabled=true);$('paymentMethods').setAttribute('aria-busy','true');
+ $('paymentStatus').textContent='Preparando pagamento…';
+ try{
+  const b=await paymentApi('create',{count});
+  if(revision!==paymentRevision||activePage!=='order'||count!==selected||$('app').hidden)return;
+  if(b.count!==count)throw Error('O valor ou a quantidade do pedido mudou. Volte aos planos e tente novamente.');
+  paymentView(b);
+  if(!b.paid&&!b.used&&b.url){
+   $('paymentStatus').textContent='Na próxima tela, escolha '+methodName+'.';
+   location.assign(b.url);
+  }else if(!b.paid)throw Error('Não foi possível abrir a cobrança.');
+ }catch(e){if(revision===paymentRevision&&activePage==='order')$('paymentStatus').textContent=e.message||'Não foi possível abrir o pagamento.'}
+ finally{paymentBusy=false;buttons.forEach(b=>b.disabled=false);$('paymentMethods').removeAttribute('aria-busy');if(activePage==='order'&&!paymentTimer)pollPayment()}
+}
+$('payPix').addEventListener('click',()=>openPaymentMethod('pix'));
+$('payCredit').addEventListener('click',()=>openPaymentMethod('credit'));
 $('checkPayment').addEventListener('click',()=>busy($('checkPayment'),async()=>{await refreshPayment();if(!payment?.paid)$('paymentStatus').textContent='Ainda aguardando a confirmação. Se já pagou, aguarde e verifique novamente.';},$('paymentStatus')));
 window.addEventListener('focus',()=>{if(activePage==='order'&&!$('app').hidden)refreshPayment().catch(e=>$('paymentStatus').textContent=e.message);});
 $('editQuestions').addEventListener('click',()=>{setOrderStep(false);window.scrollTo(0,0)});

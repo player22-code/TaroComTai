@@ -138,3 +138,22 @@ html:has(body.customer){font-size:16px;scroll-behavior:auto;overscroll-behavior-
 .customer .quantity-hint{font:.75rem/1.5 var(--sans);color:#d7b679;margin:.7rem 0 0}
 @media(max-width:350px){.customer .quantity-picker{padding:.7rem}.customer .quantity-stepper{margin-left:auto}.customer .quantity-stepper button{width:2.6rem;height:2.6rem}}
 @media(prefers-reduced-motion:reduce){.customer .quantity-stepper button,.customer .quantity-picker{transition:none!important;transform:none!important}}
+
+/* Payment choices share the verified checkout, with distinct choices on the site. */
+.customer .payment-methods{display:grid;gap:.6rem;margin:.8rem 0 .4rem}
+.customer .payment-choice{display:flex;align-items:center;gap:.75rem;text-align:left;width:100%;min-height:4.5rem;padding:.75rem;border:1px solid #6c527b;border-radius:.65rem;background:#251b2f;color:var(--cream);font:600 .9rem/1.3 var(--sans);cursor:pointer;touch-action:manipulation;transition:transform .18s,background .18s,border-color .18s,box-shadow .18s}
+.customer .payment-choice:first-child{border-color:#b69562;background:linear-gradient(115deg,#32253d,#241b2d)}
+.customer .payment-choice:hover:not(:disabled){border-color:#d7b679;background:#382846;box-shadow:0 .25rem .8rem #08051044}
+.customer .payment-choice:active:not(:disabled){transform:scale(.97)}
+.customer .payment-choice:disabled{opacity:.58;cursor:wait}
+.customer .payment-symbol{display:grid;place-items:center;width:2.6rem;height:2.6rem;flex:none;background:#130e1c;border:1px solid #6f537c;border-radius:.55rem;color:#e4c183;position:relative}
+.customer .pix-symbol{font:750 .65rem/1 var(--sans);letter-spacing:.04em;border-color:#547f70;color:#9bdebf}
+.customer .credit-symbol::before{content:"";width:1.5rem;height:1rem;border:.1rem solid #e4c183;border-radius:.2rem;background:linear-gradient(to bottom,transparent 23%,#e4c183 23% 36%,transparent 36%)}
+.customer .credit-symbol::after{content:"";position:absolute;width:.4rem;height:.1rem;background:#e4c183;top:55%;left:29%;border-radius:.1rem}
+.customer .payment-choice-copy{display:grid;gap:.2rem;min-width:0;flex:1}
+.customer .payment-choice-copy strong{font-size:.92rem;overflow-wrap:anywhere;color:var(--cream)}
+.customer .payment-choice-copy small{font:400 .73rem/1.35 var(--sans);color:var(--muted)}
+.customer .payment-arrow{font:400 1.5rem/1 var(--sans);color:#d7b679;flex:none}
+.customer .payment-method-note{font:.73rem/1.45 var(--sans);color:var(--muted);margin:.45rem 0 .8rem}
+@media(max-width:350px){.customer .payment-choice{gap:.5rem;padding:.6rem}.customer .payment-symbol{width:2.25rem;height:2.25rem}}
+@media(prefers-reduced-motion:reduce){.customer .payment-choice{transition:none!important;transform:none!important}}
