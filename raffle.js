@@ -27,7 +27,9 @@ function angleFor(r,t){
  const end=360*6-(r.winner_index+.5)*360/r.names.length;
  return end*(1-Math.pow(1-progress,4));
 }
-function drawWheel(r){
+let wheelLabelAngle=0;
+function drawWheel(r,rotation=0){
+ wheelLabelAngle=rotation;
  const names=r?.names||[],n=names.length||8,R=285,C=300;
  ctx.clearRect(0,0,600,600);ctx.save();ctx.translate(C,C);
  const colors=['#382649','#69498a','#4b335f','#977649','#30203e','#79599a','#574064','#b39463'];
@@ -36,10 +38,14 @@ function drawWheel(r){
   const a=-Math.PI/2+i*step;
   ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,R,a,a+step);ctx.closePath();ctx.fillStyle=colors[i%colors.length];ctx.fill();ctx.strokeStyle='#e6ca8b66';ctx.lineWidth=1.5;ctx.stroke();
   if(names.length){
-   ctx.save();ctx.rotate(a+step/2);ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillStyle='#fff6e5';
+   // Flip lettering on the left half, taking the resting wheel rotation into account.
+   const mid=a+step/2, upsideDown=Math.cos(mid+rotation*Math.PI/180)<-1e-10;
+   ctx.save();ctx.rotate(mid);ctx.translate(R-20,0);
+   if(upsideDown)ctx.rotate(Math.PI);
+   ctx.textAlign=upsideDown?'left':'right';ctx.textBaseline='middle';ctx.fillStyle='#fff6e5';
    const fs=Math.max(9,Math.min(24,Math.floor(380/n)));ctx.font='600 '+fs+'px system-ui';
    let label=names[i];while(label.length>2&&ctx.measureText(label).width>R-75)label=label.slice(0,-2)+'…';
-   ctx.fillText(label,R-20,0,R-70);ctx.restore();
+   ctx.fillText(label,0,0,R-70);ctx.restore();
   }
  }
  ctx.beginPath();ctx.arc(0,0,R,0,2*Math.PI);ctx.lineWidth=6;ctx.strokeStyle='#d3b477';ctx.stroke();ctx.restore();
@@ -56,7 +62,10 @@ function updateLists(){
 function phase(r){return !r?'empty':r.winner_index==null?r.scheduled_at?'scheduled':'waiting':now()<Date.parse(r.ends_at)?'spinning':'done'}
 function beginReplay(r){if(admin||!r||r.winner_index==null||replay?.id===r.id||replayed.has(r.id)||getLocal('taiRafflePlayed:'+r.id))return;replayed.add(r.id);setLocal('taiRafflePlayed:'+r.id,'1');if(!reduce.matches)replay={id:r.id,start:performance.now()};}
 function paint(){
- const r=current(),real=phase(r);if(replay&&replay.id!==r?.id)replay=null;if(replay&&performance.now()-replay.start>=8000)replay=null;const p=replay?'spinning':real;const animationTime=replay?Date.parse(r.starts_at)+performance.now()-replay.start:reduce.matches&&p==='spinning'?Date.parse(r.starts_at):now();canvas.style.transform='rotate('+angleFor(r,animationTime)+'deg)';
+ const r=current(),real=phase(r);if(replay&&replay.id!==r?.id)replay=null;if(replay&&performance.now()-replay.start>=8000)replay=null;const p=replay?'spinning':real;const animationTime=replay?Date.parse(r.starts_at)+performance.now()-replay.start:reduce.matches&&p==='spinning'?Date.parse(r.starts_at):now();const angle=angleFor(r,animationTime);
+ // Keep the natural rotation while spinning; reorient labels once the wheel rests.
+ if((p!=='spinning'||reduce.matches)&&Math.abs(wheelLabelAngle-angle)>0.0001)drawWheel(r,angle);
+ canvas.style.transform='rotate('+angle+'deg)';
  const msg=p==='empty'?(admin?'Crie seu primeiro sorteio abaixo.':'Nenhum sorteio disponível no momento.'):p==='waiting'?'Aguardando a administradora iniciar.':p==='scheduled'?'Agendado para '+displayDate(r.scheduled_at)+' (Brasília).':p==='spinning'?'Sorteio em andamento…':'Sorteio concluído.';
  if(!lastError&&status.textContent!==msg)status.textContent=msg;
  const winner=p==='done'?'Vencedor: '+r.names[r.winner_index]:'';
