@@ -1,0 +1,27 @@
+/* Availability of Tai's tarot table; shared by customer and owner. */
+.table-schedule-banner[hidden],.register-success[hidden]{display:none!important}
+.table-schedule-banner{display:flex;align-items:flex-start;gap:.8rem;margin:1.15rem 0;padding:1rem 1.05rem;border:1px solid var(--line,#3a2d45);border-radius:14px;background:linear-gradient(125deg,rgba(116,77,160,.14),rgba(211,180,119,.035));color:var(--cream,#f3ede4);text-align:left}
+.table-schedule-dot{height:10px;width:10px;flex:none;margin-top:.35rem;border-radius:50%;background:#bdb0c7;box-shadow:0 0 0 4px rgba(189,176,199,.09)}
+[data-state="scheduled"] .table-schedule-dot{background:#d3b477;box-shadow:0 0 0 4px rgba(211,180,119,.12)}
+[data-state="open"] .table-schedule-dot{background:#9bd7ad;box-shadow:0 0 0 4px rgba(155,215,173,.12)}
+.table-schedule-copy{min-width:0;flex:1}
+.table-schedule-copy strong{display:block;font-size:.99rem;letter-spacing:.005em;line-height:1.3;font-weight:650}
+.table-schedule-copy p{margin:.35rem 0 0;color:var(--muted,#bdb0c7);font-size:.88rem;line-height:1.45}
+.table-schedule-copy .table-schedule-note{font-size:.78rem;color:var(--gold,#d3b477)}
+.table-schedule-admin{margin:0 0 1.25rem}
+.table-schedule-admin h2{margin:0 0 .35rem}
+.table-schedule-admin .table-schedule-intro{font-size:.9rem;line-height:1.5;margin:0 0 .6rem;color:var(--muted,#d3b9cf)}
+.table-schedule-admin fieldset{padding:0;border:0;margin:0;min-width:0}
+.table-schedule-admin fieldset:disabled{opacity:.65}
+.table-schedule-admin .table-schedule-inputs{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:.65rem;align-items:end;margin-bottom:.55rem}
+.table-schedule-admin .table-schedule-inputs label{font-size:.82rem;display:block}
+.table-schedule-admin .table-schedule-inputs input{min-width:0;width:100%;color-scheme:dark;font:inherit;font-size:.93rem;padding:.7rem .55rem}
+.table-schedule-admin .table-schedule-inputs input::-webkit-calendar-picker-indicator{opacity:.8}
+.table-schedule-admin .table-schedule-manual{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;margin-top:.5rem}
+.table-schedule-admin .table-schedule-manual button{width:100%;font-size:.87rem;padding:.75rem .5rem}
+.table-schedule-admin .table-schedule-feedback{margin:.65rem 0 0;color:#a9ddb5;font-size:.87rem;line-height:1.4}
+.table-schedule-admin .table-schedule-feedback:empty{display:none}
+.table-schedule-admin .table-schedule-refresh{margin:.25rem auto 0;display:block}
+.register-success{margin:.85rem 0;padding:.85rem .95rem;border:1px solid rgba(155,215,173,.36);border-radius:10px;background:rgba(155,215,173,.09);color:#d4f1dc;font-size:.91rem;line-height:1.55;text-align:left}
+.register-success small{color:var(--muted,#bdb0c7);display:block;font-size:.82rem;margin-top:.3rem}
+@media(max-width:360px){.table-schedule-admin .table-schedule-inputs{grid-template-columns:1fr}.table-schedule-banner{padding:.85rem}}
