@@ -1,0 +1,27 @@
+/* Private photographs attached to individual tarot answers. */
+.answer-photo-editor{margin:.8rem 0 1.2rem;padding:.85rem;border:1px solid var(--line,#67415f);border-radius:12px;background:rgba(139,91,163,.06)}
+.answer-photo-editor-top{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin:0 0 .65rem;font-size:.85rem}
+.answer-photo-editor-top span{color:var(--muted,#d3b9cf);font-size:.78rem;white-space:nowrap}
+.answer-photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem;margin:0 0 .65rem}
+.answer-photo-grid:empty{display:none}
+.answer-photo-tile{position:relative;min-width:0;aspect-ratio:1;border-radius:10px;overflow:hidden;background:rgba(216,181,222,.06);border:1px solid var(--line,#67415f)}
+.answer-photo-view{width:100%;height:100%;display:grid;place-items:center;padding:0!important;margin:0!important;border:0;background:transparent!important;overflow:hidden;text-align:center;cursor:zoom-in}
+.answer-photo-view img{width:100%;height:100%;display:block;object-fit:cover}
+.answer-photo-view img[hidden],.answer-photo-placeholder[hidden],.answer-photo-gallery[hidden],.answer-photo-retry[hidden]{display:none!important}
+.answer-photo-placeholder{padding:.35rem;color:var(--muted,#d3b9cf);font-size:.72rem;line-height:1.3}
+.answer-photo-remove{position:absolute;top:.25rem;right:.25rem;z-index:1;width:30px;height:30px;min-height:0!important;padding:0!important;margin:0!important;display:grid;place-items:center;border:1px solid #ffffff50;border-radius:50%;background:#211626e8;color:#fff;font-size:1.25rem;line-height:1;box-shadow:0 2px 8px #0005}
+.answer-photo-picker{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;padding:.7rem .6rem;border:1px dashed var(--gold-dim,#96724c);border-radius:9px;font-size:.85rem;color:var(--gold,#e9c48b);cursor:pointer;background:transparent;margin:0}
+.answer-photo-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0;padding:0}
+.answer-photo-picker:has(input:disabled){opacity:.45;cursor:default}
+.answer-photo-picker:focus-within{outline:2px solid var(--gold,#e9c48b);outline-offset:2px}
+.answer-photo-feedback{font-size:.77rem;color:var(--muted,#d3b9cf);margin:.55rem 0 0;line-height:1.4}
+.answer-photo-feedback:empty{display:none}
+.answer-photo-retry{font-size:.76rem;margin:.25rem 0 0!important;padding:.15rem 0!important}
+.answer-photo-gallery{margin:.7rem 0 1.2rem}
+.answer-photo-caption{margin:0 0 .55rem;font-size:.82rem;color:var(--muted,#d3b9cf);font-weight:600}
+.answer-photo-gallery .answer-photo-grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
+.answer-photo-viewer{box-sizing:border-box;width:min(94vw,820px);max-width:94vw;max-height:94dvh;border:1px solid var(--gold-dim,#96724c);border-radius:16px;background:#17101f;color:#f3ede4;padding:.7rem;overflow:auto}
+.answer-photo-viewer::backdrop{background:#000c}
+.answer-photo-viewer img{display:block;width:100%;max-height:77dvh;object-fit:contain;border-radius:10px;margin-top:.5rem}
+.answer-photo-viewer button{display:block;width:auto;margin:0 0 0 auto;padding:.45rem .85rem}
+@media(max-width:350px){.answer-photo-grid,.answer-photo-gallery .answer-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
