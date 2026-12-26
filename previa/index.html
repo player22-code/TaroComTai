@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#140e1b">
+<meta name="robots" content="noindex,nofollow">
+<title>Prévia de animações · Tarô com Tai</title>
+<link rel="stylesheet" href="preview.css?v=1">
+</head>
+<body>
+<main class="preview-shell">
+ <header class="topbar"><a href="../" class="back-site" aria-label="Voltar ao site real">‹ <span>Site real</span></a><strong class="brand">Tarô <i>com Tai</i></strong><button id="help" class="icon-btn" type="button" aria-label="Sobre a demonstração">?</button></header>
+ <div class="demo-notice"><span class="demo-dot"></span><span>Prévia interativa</span><small>Sem compras ou sorteios reais</small></div>
+ <div id="view" class="view">
+  <section id="home" class="page">
+   <div class="hero">
+    <div class="hero-art"><img src="../assets/tai-hero.webp" alt="Gato preto segurando uma carta de tarô sob a lua" width="300" height="298"><span class="moon-glow"></span></div>
+    <div class="hero-content"><p class="eyebrow">Um momento para você</p><h1>O que você deseja<br><em>compreender?</em></h1><p class="subtitle">Leituras de tarô personalizadas, respondidas pela Tai.</p></div>
+   </div>
+   <button id="hire" class="primary hero-cta" type="button">Escolher minha leitura <span aria-hidden="true">→</span></button>
+   <p class="price-note">A partir de R$ 10</p>
+   <section class="experience">
+    <h2>Experimente as animações</h2>
+    <button class="experience-item" type="button" data-demo="plans"><span class="experience-icon">↗</span><span><strong>Transição e contador</strong><small>Escolha uma tiragem e ajuste o preço</small></span><span class="arrow">›</span></button>
+    <button class="experience-item" type="button" data-demo="history"><span class="experience-icon">▤</span><span><strong>Carregamento e respostas</strong><small>Veja a lista aparecer e abra uma leitura</small></span><span class="arrow">›</span></button>
+    <button class="experience-item" type="button" data-demo="raffle"><span class="experience-icon">◎</span><span><strong>Roleta e revelação do prêmio</strong><small>Abra o painel e teste a animação</small></span><span class="arrow">›</span></button>
+   </section>
+  </section>
+  <section id="plans" class="page" hidden>
+   <div class="page-title"><p class="eyebrow">Sua próxima leitura</p><h1>Escolha sua tiragem</h1><p>Encontre a leitura ideal para o seu momento.</p></div>
+   <div class="plans" id="plansList">
+    <button type="button" class="plan selected" data-count="1" data-kind="classic" aria-pressed="true"><span class="cards"><i class="card-mark"><span>☾</span></i></span><span class="plan-copy"><strong>1 pergunta</strong><small>Uma resposta objetiva</small><em>R$ 10,00</em></span><span class="radio"></span></button>
+    <button type="button" class="plan" data-count="2" data-kind="classic" aria-pressed="false"><span class="cards"><i class="card-mark"><span>✧</span></i><i class="card-mark"><span>☾</span></i></span><span class="plan-copy"><strong>2 perguntas</strong><small>Duas questões à sua escolha</small><em>R$ 15,00</em></span><span class="radio"></span></button>
+    <button type="button" class="plan" data-count="1" data-kind="general" aria-pressed="false"><span class="cards"><i class="card-mark"><span>☾</span></i><i class="card-mark"><span>✧</span></i><i class="card-mark"><span>☉</span></i></span><span class="plan-copy"><strong>Tiragem Geral</strong><small>Passado, presente e futuro</small><em>R$ 20,00</em></span><span class="radio"></span></button>
+   </div>
+   <section class="quantity" id="quantity">
+    <div><h2>Perguntas avulsas</h2><p>Personalize a quantidade</p></div>
+    <div class="stepper" role="group" aria-label="Quantidade de perguntas"><button id="minus" type="button" aria-label="Diminuir">−</button><div class="number-block"><div id="count" class="number-window" aria-live="polite"><span>1</span></div><small id="countLabel">pergunta</small></div><button id="plus" type="button" aria-label="Aumentar">+</button></div>
+    <p class="quantity-note">A partir da 4ª pergunta, + R$ 5 cada.</p>
+   </section>
+   <section class="total"><span>Total da leitura</span><div id="total" class="money-window" aria-live="polite"><span>R$ 10,00</span></div></section>
+   <button type="button" id="continue" class="primary">Continuar <span aria-hidden="true">→</span></button>
+  </section>
+  <section id="history" class="page" hidden>
+   <div class="page-title"><p class="eyebrow">Sua jornada</p><h1>Minhas leituras</h1><p>Acompanhe suas consultas e respostas.</p></div>
+   <div class="tabs" role="group" aria-label="Filtrar leituras"><button class="active" data-filter="all" aria-pressed="true" type="button">Todas</button><button data-filter="pending" aria-pressed="false" type="button">Em análise</button><button data-filter="done" aria-pressed="false" type="button">Concluídas</button></div>
+   <div id="readings" class="reading-list" aria-live="polite"></div>
+   <button id="refresh" class="text-button" type="button">↻ Atualizar leituras</button>
+  </section>
+  <section id="checkout" class="page" hidden>
+   <div class="page-title"><p class="eyebrow">Somente demonstração</p><h1>Revisar leitura</h1><p>Nenhuma cobrança será criada nesta prévia.</p></div>
+   <article class="checkout-card"><span class="card-mark large-card"><span>✧</span></span><h2 id="checkoutName">1 pergunta</h2><p id="checkoutTotal">R$ 10,00</p><button id="simulate" class="primary" type="button">Simular confirmação</button><div id="success" class="success" hidden><span>✓</span><strong>Confirmação demonstrativa</strong><small>Sem pagamento ou envio de dados.</small></div></article>
+   <button id="backPlans" type="button" class="text-button">← Voltar às tiragens</button>
+  </section>
+ </div>
+ <button type="button" id="raffleFab" class="raffle-fab" aria-haspopup="dialog"><span class="wheel-icon" aria-hidden="true"></span>Sorteios</button>
+ <nav class="bottom-nav" aria-label="Navegação da prévia"><span id="navIndicator" class="nav-indicator"></span><button type="button" data-page="home" aria-current="page"><span aria-hidden="true">⌂</span><small>Início</small></button><button type="button" data-page="plans"><span aria-hidden="true">▱</span><small>Leituras</small></button><button type="button" data-page="history"><span aria-hidden="true">◷</span><small>Histórico</small></button></nav>
+</main>
+<dialog id="raffle" class="sheet" aria-labelledby="raffleTitle">
+ <div class="sheet-handle"></div><div class="sheet-heading"><div><p class="eyebrow">Prévia do sorteio</p><h2 id="raffleTitle">Roleta da Tai</h2></div><button type="button" id="closeRaffle" class="icon-btn" aria-label="Fechar sorteio">×</button></div>
+ <div class="raffle-prize"><small>Prêmio</small><strong>Tiragem Geral</strong></div>
+ <div class="wheel-area"><div class="pointer"></div><canvas id="wheel" width="560" height="560" aria-label="Roleta demonstrativa de nomes fictícios"></canvas><div class="hub">✧</div></div>
+ <p id="raffleStatus" class="raffle-status" role="status">Toque para ver a animação.</p>
+ <div id="winner" class="winner" hidden><small>RESULTADO DEMONSTRATIVO</small><h3>Parabéns, Ana!</h3><p>Tiragem Geral</p></div>
+ <button id="spin" type="button" class="primary">Girar a roleta de teste</button>
+ <p class="sheet-note">Nomes e resultado fictícios. Não altera o sorteio do site.</p>
+</dialog>
+<dialog id="about" class="about" aria-labelledby="aboutTitle"><h2 id="aboutTitle">Prévia interativa</h2><p>Explore as animações e transições antes de aplicá-las ao site. Esta página não acessa cadastros, pagamentos, pedidos ou sorteios reais.</p><button id="closeAbout" type="button" class="primary">Entendi</button></dialog>
+<script type="module" src="preview.js?v=1"></script>
+</body>
+</html>
