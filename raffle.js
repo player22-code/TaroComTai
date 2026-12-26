@@ -6,19 +6,29 @@ const q=s=>root.querySelector(s), canvas=q('canvas'), ctx=canvas.getContext('2d'
 let state=null, offset=0, timer=0, frame=0, pending=false, dirty=false, newMode=false, renderedRevision='', generation=0, lastError='';
 const current=()=>state?.round, active=()=>admin?!$('dashboard').hidden:root.open;
 let selectedAccounts=[],searchGeneration=0,searchTimer=0,searchOffset=0,searchResults=[],replay=null,noticeRows=[],noticeBusy=false,noticeShown=null;
-let loaded=false,readSerial=0,activeRead=0,mutationVersion=0,pendingAction='';
+let loaded=false,readSerial=0,activeRead=0,mutationVersion=0,pendingAction='',uncertainMutation=null;
 const displayDate=v=>new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(v));
 const make=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el};
 const getLocal=k=>{try{return localStorage.getItem(k)}catch{return null}};
 const setLocal=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 const replayed=new Set();
 const now=()=>Date.now()+offset;
+const writeActions=new Set(['save','new','draw','schedule']);
+function connectionError(message){const e=new Error(message);e.transient=true;return e}
 async function request(action,payload={}){
  const token=admin?sessionStorage.getItem('taiOwnerToken')||'':['my_notices','seen'].includes(action)?getLocal('taiCustomerToken')||'':'';
- const start=Date.now();
- const r=await fetch(config.url+'/functions/v1/tai-raffle',{method:'POST',headers:{'Content-Type':'application/json',apikey:config.key},body:JSON.stringify({action,payload,token}),signal:AbortSignal.timeout(12000)});
- const d=await r.json();if(!r.ok||d.error)throw Error(d.error||'Não foi possível atualizar o sorteio.');
- const server=Date.parse(d.server_time);if(Number.isFinite(server))offset=server-(start+Date.now())/2;return d;
+ const start=Date.now(),controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),writeActions.has(action)?28000:22000);
+ try{
+  const r=await fetch(config.url+'/functions/v1/tai-raffle',{method:'POST',headers:{'Content-Type':'application/json',apikey:config.key},body:JSON.stringify({action,payload,token}),signal:controller.signal});
+  let d;try{d=await r.json()}catch{throw connectionError('O serviço de sorteios não respondeu corretamente. Tente atualizar.')}
+  if(!r.ok||d.error){if(r.status===429||r.status>=500)throw connectionError('O serviço de sorteios está temporariamente indisponível. Tente atualizar.');throw Error(d.error||'Não foi possível atualizar o sorteio.')}
+  const server=Date.parse(d.server_time);if(Number.isFinite(server))offset=server-(start+Date.now())/2;return d;
+ }catch(e){
+  if(controller.signal.aborted||e?.name==='TimeoutError'||e?.name==='AbortError'||/timed out/i.test(e?.message||''))throw connectionError('A conexão demorou mais que o esperado. Verifique a internet e tente atualizar.');
+  if(e instanceof TypeError)throw connectionError('Sem conexão com o serviço de sorteios. Verifique a internet e tente atualizar.');
+  throw e;
+ }finally{clearTimeout(timeout)}
 }
 function angleFor(r,t){
  if(!r||r.winner_index==null)return 0;
@@ -66,15 +76,25 @@ function paint(){
  // Keep the natural rotation while spinning; reorient labels once the wheel rests.
  if((p!=='spinning'||reduce.matches)&&Math.abs(wheelLabelAngle-angle)>0.0001)drawWheel(r,angle);
  canvas.style.transform='rotate('+angle+'deg)';
- const msg=p==='empty'?(admin?'Crie seu primeiro sorteio abaixo.':'Nenhum sorteio disponível no momento.'):p==='waiting'?'Aguardando a administradora iniciar.':p==='scheduled'?'Agendado para '+displayDate(r.scheduled_at)+' (Brasília).':p==='spinning'?'Sorteio em andamento…':'Sorteio concluído.';
+ const msg=admin&&newMode?'Novo sorteio · preencha o título e os participantes.':p==='empty'?(admin?'Crie seu primeiro sorteio abaixo.':'Nenhum sorteio disponível no momento.'):p==='waiting'?'Aguardando a administradora iniciar.':p==='scheduled'?'Agendado para '+displayDate(r.scheduled_at)+' (Brasília).':p==='spinning'?'Sorteio em andamento…':'Sorteio concluído.';
  if(!lastError&&status.textContent!==msg)status.textContent=msg;
  const winner=p==='done'?'Vencedor: '+r.names[r.winner_index]:'';
  if(result.textContent!==winner)result.textContent=winner;
  result.classList.toggle('has-winner',!!winner);
  if(!admin)$('raffleTitle').textContent=r?.title||'Sorteios';
  if(admin){
-  const locked=!loaded||pending||p==='spinning'||p==='scheduled'||(p==='done'&&!newMode);
-  $('raffleName').disabled=locked;$('raffleSearch').disabled=!loaded||pending;
+  const completed=loaded&&p==='done'&&!newMode;
+  const editingNew=loaded&&newMode;
+  const locked=!loaded||pending||p==='spinning'||p==='scheduled'||completed;
+  $('raffleCompleted').hidden=!completed;
+  $('raffleDraftHeader').hidden=!editingNew;
+  $('raffleReuseAccounts').hidden=!editingNew||!(r?.accounts?.length);
+  $('raffleReuseAccounts').disabled=pending;
+  $('raffleCancelDraft').disabled=pending;
+  $('raffleForm').hidden=completed||p==='spinning'||p==='scheduled';
+  $('raffleScheduleSection').hidden=completed||editingNew||p==='spinning'||p==='scheduled';
+  $('raffleDraw').hidden=completed||editingNew||p==='spinning'||p==='scheduled';
+  $('raffleName').disabled=locked;$('raffleSearch').disabled=locked;
   $('raffleDate').disabled=locked||dirty||newMode||p!=='waiting';$('raffleSchedule').disabled=locked||dirty||newMode||p!=='waiting';
   $('raffleSelected').querySelectorAll('button').forEach(b=>b.disabled=locked);
   syncAccountButtons();
@@ -87,13 +107,38 @@ function paint(){
   $('raffleSave').disabled=locked;
   $('raffleSave').textContent=['new','save'].includes(pendingAction)?'Salvando…':'Salvar sorteio';
   $('raffleDraw').disabled=locked||p!=='waiting'||dirty||newMode;
-  $('raffleNew').hidden=p!=='done'||newMode;
-  $('raffleNew').disabled=pending;
+  $('raffleNew').disabled=!loaded||pending;
  }
  if(p==='spinning'&&active()&&!document.hidden){frame=requestAnimationFrame(paint)}else frame=0;
 }
-function apply(d){state=d;loaded=true;lastError='';updateLists();beginReplay(current());if(frame)cancelAnimationFrame(frame);frame=0;paint()}
-function report(e){lastError=e.message||'Não foi possível carregar.';status.textContent=lastError;if(admin)$('raffleError').textContent=lastError}
+function mutationApplied(action,data,d){
+ const round=d?.round;if(!round)return false;
+ if(action==='save'||action==='new'){
+  const expected=data.account_ids||[],actual=(round.accounts||[]).map(a=>a.id);
+  const same=round.title===data.title&&actual.length===expected.length&&expected.every((id,i)=>id===actual[i]);
+  if(!same)return false;
+  return action==='new'||!data.id?round.id!==data.id:round.id===data.id&&String(round.revision)!==String(data.revision)
+ }
+ if(round.id!==data.id||String(round.revision)===String(data.revision)||!round.scheduled_at)return false;
+ if(action==='schedule')return Date.parse(round.scheduled_at)===Date.parse(data.scheduled_at);
+ return action==='draw';
+}
+function mutationSuccess(action){
+ dirty=false;newMode=false;renderedRevision='';uncertainMutation=null;
+ $('raffleError').textContent='';
+ $('raffleFeedback').textContent=action==='schedule'?'Sorteio agendado com sucesso!':action==='draw'?'Sorteio iniciado!':'Sorteio salvo! Agora você pode agendar ou sortear.';
+}
+function apply(d){
+ if(admin&&uncertainMutation&&mutationApplied(uncertainMutation.action,uncertainMutation.data,d)){
+  mutationSuccess(uncertainMutation.action);
+ }
+ state=d;loaded=true;lastError='';updateLists();beginReplay(current());if(frame)cancelAnimationFrame(frame);frame=0;paint()
+}
+function report(e,action=false){
+ const message=e?.message||'Não foi possível carregar o sorteio.';
+ if(action&&admin)$('raffleError').textContent=message;
+ else{lastError=message;status.textContent=message;}
+}
 async function refresh(){
  if(pending||activeRead||!active()||document.hidden)return;
  const read=++readSerial,g=generation,version=mutationVersion;activeRead=read;
@@ -103,17 +148,27 @@ async function refresh(){
  finally{if(activeRead===read)activeRead=0;if(valid()&&admin){if(frame)cancelAnimationFrame(frame);paint()}}
 }
 function stop(){replay=null;generation++;activeRead=0;loaded=false;clearInterval(timer);timer=0;if(frame)cancelAnimationFrame(frame);frame=0}
-function start(){stop();renderedRevision='';lastError='';status.textContent='Carregando…';drawWheel(null);canvas.style.transform='none';if(admin)paint();refresh();timer=setInterval(refresh,admin?5000:2000)}
+function start(){stop();renderedRevision='';lastError='';if(admin)clearAdminFeedback();status.textContent='Carregando…';drawWheel(null);canvas.style.transform='none';if(admin)paint();refresh();timer=setInterval(refresh,admin?5000:2000)}
 function payload(){const r=current();return {id:r?.id||null,revision:r?.revision||null}}
 function clearAdminFeedback(){if(admin){$('raffleError').textContent='';$('raffleFeedback').textContent=''}}
 async function mutate(action,data){
  if(pending||!loaded)return;
- pending=true;pendingAction=action;mutationVersion++;clearAdminFeedback();lastError='';paint();
+ pending=true;pendingAction=action;mutationVersion++;clearAdminFeedback();lastError='';uncertainMutation=null;paint();
  try{
-  const d=await request(action,data);dirty=false;newMode=false;renderedRevision='';apply(d);
-  $('raffleFeedback').textContent=action==='schedule'?'Sorteio agendado com sucesso!':action==='draw'?'Sorteio iniciado!':'Sorteio salvo! Agora você pode agendar ou sortear.';
- }catch(e){report(e)}
- finally{pending=false;pendingAction='';if(frame)cancelAnimationFrame(frame);paint()}
+  const d=await request(action,data);mutationSuccess(action);apply(d);
+ }catch(e){
+  if(e.transient){
+   // A disconnected browser cannot tell if a write reached the server. Never retry a draw automatically.
+   uncertainMutation={action,data};
+   $('raffleError').textContent='A conexão falhou. Verificando se o sorteio foi salvo…';
+   try{
+    const d=await request('admin_read');const confirmed=mutationApplied(action,data,d);apply(d);
+    if(!confirmed)$('raffleError').textContent='Não foi possível confirmar a alteração. Seu rascunho foi mantido. Confira o sorteio e tente novamente.';
+   }catch{
+    $('raffleError').textContent='A conexão falhou. Toque em Atualizar sorteio antes de tentar novamente.';
+   }
+  }else report(e,true);
+ }finally{pending=false;pendingAction='';if(frame)cancelAnimationFrame(frame);paint()}
 }
 
 function renderSelected(){
@@ -176,7 +231,7 @@ let noticeToken='';
 async function refreshNotices(){if(admin||noticeBusy||document.hidden)return;const token=getLocal('taiCustomerToken');if(token!==noticeToken){noticeToken=token||'';noticeRows=[];noticeShown=null;$('raffleWinNotice').hidden=true;renderNotices()}if(!token||!$('gate').hidden)return;noticeBusy=true;try{const d=await request('my_notices');if(getLocal('taiCustomerToken')===token){noticeRows=d.notices||[];renderNotices()}}catch{}finally{noticeBusy=false}}
 if(admin){
  const dashboard=$('dashboard');let wasVisible=false;
- const obs=new MutationObserver(()=>{const show=!dashboard.hidden;if(show===wasVisible)return;wasVisible=show;if(show){start();searchAccounts()}else{stop();state=null;dirty=false;newMode=false}});
+ const obs=new MutationObserver(()=>{const show=!dashboard.hidden;if(show===wasVisible)return;wasVisible=show;if(show){start();searchAccounts()}else{stop();state=null;dirty=false;newMode=false;uncertainMutation=null}});
  obs.observe(dashboard,{attributes:true,attributeFilter:['hidden']});if(!dashboard.hidden){wasVisible=true;start();searchAccounts()}
  $('raffleName').addEventListener('input',()=>{dirty=true;clearAdminFeedback();if(frame)cancelAnimationFrame(frame);paint()});
  $('raffleForm').addEventListener('submit',e=>{
@@ -187,11 +242,13 @@ if(admin){
   mutate(newMode?'new':'save',{...payload(),title,account_ids:selectedAccounts.map(a=>a.id)})
  });
  $('raffleDraw').addEventListener('click',()=>{if(!dirty&&phase(current())==='waiting'&&confirm('Iniciar o sorteio? O resultado será registrado e não poderá ser alterado.'))mutate('draw',payload())});
- $('raffleNew').addEventListener('click',()=>{newMode=true;dirty=true;clearAdminFeedback();$('raffleName').value='';$('raffleDate').value='';selectedAccounts=[];renderSelected();paint();$('raffleName').focus()});
+ $('raffleNew').addEventListener('click',()=>{if(!loaded||pending||phase(current())!=='done')return;newMode=true;dirty=true;uncertainMutation=null;clearAdminFeedback();$('raffleName').value='';$('raffleDate').value='';selectedAccounts=[];renderSelected();paint();$('raffleName').focus()});
+ $('raffleReuseAccounts').addEventListener('click',()=>{if(!editable()||!newMode)return;selectedAccounts=(current()?.accounts||[]).slice();dirty=true;clearAdminFeedback();renderSelected();paint()});
+ $('raffleCancelDraft').addEventListener('click',()=>{if(pending||!newMode)return;if(dirty&&!confirm('Descartar o novo sorteio ainda não salvo?'))return;newMode=false;dirty=false;uncertainMutation=null;clearAdminFeedback();renderedRevision='';updateLists();paint()});
  $('raffleSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(searchTimer);searchAccounts()}});
  $('raffleSearch').addEventListener('input',()=>{clearTimeout(searchTimer);searchGeneration++;searchTimer=setTimeout(()=>searchAccounts(),250)});$('raffleMore').addEventListener('click',()=>searchAccounts(true));
  $('raffleSchedule').addEventListener('click',()=>{const v=$('raffleDate').value;if(!v){$('raffleError').textContent='Escolha data e hora.';return}const d=new Date(v+'-03:00');if(!Number.isFinite(d.getTime())||d.getTime()<=now()){$('raffleError').textContent='Escolha um horário futuro.';return}if(confirm('Agendar para '+displayDate(d)+' (Brasília)? A lista será bloqueada.'))mutate('schedule',{...payload(),scheduled_at:d.toISOString()})});
- $('raffleAdminRefresh').addEventListener('click',()=>{if(dirty&&!confirm('Descartar alterações não salvas?'))return;dirty=false;newMode=false;clearAdminFeedback();renderedRevision='';refresh()});
+ $('raffleAdminRefresh').addEventListener('click',()=>{if(pending)return;if(uncertainMutation){refresh();return}if(dirty&&!confirm('Descartar alterações não salvas?'))return;dirty=false;newMode=false;clearAdminFeedback();renderedRevision='';refresh()});
 }else{
  const open=()=>{if(!root.open){root.showModal();start()}refreshNotices()};$('raffleFab').addEventListener('click',open);$('raffleWinOpen').addEventListener('click',()=>{$('raffleWinNotice').hidden=true;open()});$('raffleWinDismiss').addEventListener('click',()=>{if(noticeShown)markSeen(noticeShown)});setInterval(refreshNotices,10000);refreshNotices();
  $('raffleClose').addEventListener('click',()=>root.close());root.addEventListener('close',stop);

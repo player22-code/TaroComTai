@@ -84,3 +84,11 @@
 #raffleSelected:empty{display:none}
 #raffleError{color:#ffb2b6;overflow-wrap:anywhere}
 @media(max-width:360px){.raffle-account-row{gap:.3rem;padding:.35rem}.raffle-account-add{padding:.45rem .5rem}}
+
+/* Completed rounds are immutable. Make the next action obvious before the editor. */
+.raffle-completed,.raffle-draft-header{margin:.8rem 0;padding:.9rem;border:1px solid #705889;border-radius:.65rem;background:#241a30}
+.raffle-completed strong,.raffle-draft-header strong{display:block;color:#f3e5c7;font:600 1rem/1.3 system-ui}
+.raffle-completed p{font:.82rem/1.5 system-ui;color:#cbbbd2;margin:.5rem 0}
+.raffle-completed .primary{margin:.6rem 0 0;min-height:3rem}
+.raffle-draft-header .text-button{margin:.3rem 0;padding:.35rem .45rem;min-height:2.25rem;font-size:.88rem}
+#raffleAdminRefresh{margin:.25rem 0 .65rem}
