@@ -104,3 +104,19 @@
 .raffle-start-notice:not([hidden]){animation:raffle-open .28s ease-out}
 .raffle-start-notice:not([hidden])+ .raffle-win-notice:not([hidden]){bottom:calc(15rem + env(safe-area-inset-bottom))}
 .raffle-prize[hidden],.raffle-start-notice[hidden],.raffle-win-notice[hidden]{display:none!important}
+
+/* Prize redemption is deliberately separate from the paid checkout. */
+.prize-inbox[hidden],.prize-claim-dialog [hidden]{display:none!important}
+.prize-inbox{display:grid;gap:.65rem;margin:.8rem 0 1.1rem;text-align:left}
+.prize-inbox-card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.7rem;padding:.9rem 1rem;background:linear-gradient(120deg,#382746,#24192f);border:1px solid #bda067;border-radius:.65rem;box-shadow:0 .3rem 1rem #08050d50}
+.prize-inbox-card div{display:grid;gap:.25rem;min-width:0}
+.prize-inbox-card strong{color:#fff0ce;font:500 1.13rem/1.3 Georgia,serif;overflow-wrap:anywhere}
+.prize-inbox-card small{font:.78rem/1.4 system-ui;color:#d5c4de}
+.prize-inbox-card button{margin:0;min-height:2.75rem;flex:0 0 auto;width:auto;padding:.55rem .85rem;font:600 .8rem/1.3 system-ui}
+.prize-claim-dialog{max-height:calc(100dvh - 1rem);box-sizing:border-box}
+.prize-claim-dialog .prize-free{display:flex;justify-content:space-between;align-items:center;gap:.6rem;margin:.9rem 0;padding:.85rem;border-radius:.6rem;background:#32243d;border:1px solid #b99a62;color:#f6e5c2}
+.prize-claim-dialog .prize-free span{font:600 1.1rem/1.2 system-ui;color:#d9ba7a}
+.prize-claim-dialog label{display:block;color:#d6b982;margin:.9rem 0 .36rem}
+.prize-claim-dialog textarea{display:block;width:100%;box-sizing:border-box;font:1rem/1.45 system-ui;min-height:5.6rem;background:#21182b;color:#f3ede4;border:1px solid #705889;border-radius:.5rem;padding:.7rem;resize:vertical}
+.prize-claim-dialog #prizeClaimSend{margin-top:1rem;min-height:3rem}
+.prize-claim-dialog #prizeClaimStatus{overflow-wrap:anywhere}
