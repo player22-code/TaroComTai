@@ -1,9 +1,13 @@
 
 import {config} from './config.js';
+import {subscribeRaffle} from './raffle-live.js?v=33';
 const $=id=>document.getElementById(id), admin=!!$('raffleAdmin'), root=admin?$('raffleAdmin'):$('raffleDialog');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const q=s=>root.querySelector(s), canvas=q('canvas'), ctx=canvas.getContext('2d'), status=q('.raffle-status'), result=q('.raffle-result');
 let state=null, offset=0, timer=0, frame=0, pending=false, dirty=false, newMode=false, renderedRevision='', generation=0, lastError='';
+const prizeLabel=r=>r?.prize||'1 pergunta';
+let scheduledTimer=0,noticeEndTimer=0,backgroundBusy=false,backgroundRound=null,stopRealtime=null,startNoticeTimer=0;
+const startSeen=new Set();
 const current=()=>state?.round, active=()=>admin?!$('dashboard').hidden:root.open;
 let selectedAccounts=[],searchGeneration=0,searchTimer=0,searchOffset=0,searchResults=[],replay=null,noticeRows=[],noticeBusy=false,noticeShown=null;
 let loaded=false,readSerial=0,activeRead=0,mutationVersion=0,pendingAction='',uncertainMutation=null;
@@ -65,22 +69,26 @@ function updateLists(){
  const r=current(),key=r?r.id+':'+r.revision:'empty';if(key===renderedRevision)return;
  renderedRevision=key;drawWheel(r);q('.raffle-count').textContent=r?'('+r.names.length+')':'(0)';
  listText(q('.raffle-names ol'),r?.names||[]);
- listText(q('.raffle-history ul'),(state?.history||[]).map(x=>x.title+' — '+x.winner));
+ listText(q('.raffle-history ul'),(state?.history||[]).map(x=>x.title+' — '+x.winner+' · '+prizeLabel(x)));
  q('.raffle-history').hidden=!state?.history?.length;
- if(admin&&!dirty&&!newMode){$('raffleName').value=r?.title||'';selectedAccounts=r?.accounts||[];renderSelected();}
+ if(admin&&!dirty&&!newMode){$('raffleName').value=r?.title||'';$('rafflePrize').value=r?(r.prize_code||'basic'):'';selectedAccounts=r?.accounts||[];renderSelected();}
 }
 function phase(r){return !r?'empty':r.winner_index==null?r.scheduled_at?'scheduled':'waiting':now()<Date.parse(r.ends_at)?'spinning':'done'}
-function beginReplay(r){if(admin||!r||r.winner_index==null||replay?.id===r.id||replayed.has(r.id)||getLocal('taiRafflePlayed:'+r.id))return;replayed.add(r.id);setLocal('taiRafflePlayed:'+r.id,'1');if(!reduce.matches)replay={id:r.id,start:performance.now()};}
+function beginReplay(r){if(admin||!r||r.winner_index==null||replay?.id===r.id||replayed.has(r.id)||getLocal('taiRafflePlayed:'+r.id))return;replayed.add(r.id);setLocal('taiRafflePlayed:'+r.id,'1');if(!reduce.matches&&now()>=Date.parse(r.ends_at))replay={id:r.id,start:performance.now()};}
 function paint(){
  const r=current(),real=phase(r);if(replay&&replay.id!==r?.id)replay=null;if(replay&&performance.now()-replay.start>=8000)replay=null;const p=replay?'spinning':real;const animationTime=replay?Date.parse(r.starts_at)+performance.now()-replay.start:reduce.matches&&p==='spinning'?Date.parse(r.starts_at):now();const angle=angleFor(r,animationTime);
  // Keep the natural rotation while spinning; reorient labels once the wheel rests.
  if((p!=='spinning'||reduce.matches)&&Math.abs(wheelLabelAngle-angle)>0.0001)drawWheel(r,angle);
  canvas.style.transform='rotate('+angle+'deg)';
- const msg=admin&&newMode?'Novo sorteio · preencha o título e os participantes.':p==='empty'?(admin?'Crie seu primeiro sorteio abaixo.':'Nenhum sorteio disponível no momento.'):p==='waiting'?'Aguardando a administradora iniciar.':p==='scheduled'?'Agendado para '+displayDate(r.scheduled_at)+' (Brasília).':p==='spinning'?'Sorteio em andamento…':'Sorteio concluído.';
+ const msg=admin&&newMode?'Novo sorteio · escolha o prêmio e os participantes.':p==='empty'?(admin?'Crie seu primeiro sorteio abaixo.':'Nenhum sorteio disponível no momento.'):p==='waiting'?'Aguardando a administradora iniciar.':p==='scheduled'?'Agendado para '+displayDate(r.scheduled_at)+' (Brasília).':p==='spinning'?'Sorteio em andamento…':'Sorteio concluído.';
  if(!lastError&&status.textContent!==msg)status.textContent=msg;
- const winner=p==='done'?'Vencedor: '+r.names[r.winner_index]:'';
+ const winner=p==='done'?'Vencedor: '+r.names[r.winner_index]+' · '+prizeLabel(r):'';
  if(result.textContent!==winner)result.textContent=winner;
  result.classList.toggle('has-winner',!!winner);
+ const prize=q('.raffle-prize');
+ const prizeSelect=admin?$('rafflePrize'):null;
+ const prizeText=admin&&(newMode||dirty)?prizeSelect.options[prizeSelect.selectedIndex]?.value?prizeSelect.options[prizeSelect.selectedIndex].text:'':r?prizeLabel(r):'';
+ prize.hidden=!prizeText;const prizeName=prize.querySelector('strong');if(prizeName.textContent!==prizeText)prizeName.textContent=prizeText;
  if(!admin)$('raffleTitle').textContent=r?.title||'Sorteios';
  if(admin){
   const completed=loaded&&p==='done'&&!newMode;
@@ -94,7 +102,7 @@ function paint(){
   $('raffleForm').hidden=completed||p==='spinning'||p==='scheduled';
   $('raffleScheduleSection').hidden=completed||editingNew||p==='spinning'||p==='scheduled';
   $('raffleDraw').hidden=completed||editingNew||p==='spinning'||p==='scheduled';
-  $('raffleName').disabled=locked;$('raffleSearch').disabled=locked;
+  $('raffleName').disabled=locked;$('rafflePrize').disabled=locked;$('raffleSearch').disabled=locked;
   $('raffleDate').disabled=locked||dirty||newMode||p!=='waiting';$('raffleSchedule').disabled=locked||dirty||newMode||p!=='waiting';
   $('raffleSelected').querySelectorAll('button').forEach(b=>b.disabled=locked);
   syncAccountButtons();
@@ -102,7 +110,7 @@ function paint(){
   $('raffleSchedule').textContent=pendingAction==='schedule'?'Agendando…':'Agendar sorteio';
   $('raffleDraw').textContent=pendingAction==='draw'?'Iniciando…':'Sortear agora';
   const hint=$('raffleScheduleHint');
-  hint.textContent=!loaded?'Carregando sorteio…':dirty||newMode||p==='empty'?'Salve o título e os participantes primeiro.':p==='waiting'?'Sorteio salvo. Escolha a data e hora ou use Sortear agora.':p==='scheduled'?'Sorteio agendado. A lista de participantes está bloqueada.':p==='spinning'?'Sorteio em andamento.': 'Para criar outro sorteio, toque em Novo sorteio.';
+  hint.textContent=!loaded?'Carregando sorteio…':dirty||newMode||p==='empty'?'Salve o título, a tiragem e os participantes primeiro.':p==='waiting'?'Sorteio salvo. Escolha a data e hora ou use Sortear agora.':p==='scheduled'?'Sorteio agendado. O prêmio e os participantes estão bloqueados.':p==='spinning'?'Sorteio em andamento.': 'Para criar outro sorteio, toque em Novo sorteio.';
   const w=$('raffleWinnerAccount');const winnerAccount=r?.winner_account;const emailLabels={sent:'Enviado',pending:'Aguardando envio',failed:'Falha no envio',no_email:'Conta sem e-mail'};const winnerKey=winnerAccount?winnerAccount.id+':'+r.email_status:'';if(w.dataset.key!==winnerKey){w.dataset.key=winnerKey;w.replaceChildren();if(winnerAccount){w.append(make('strong','Conta vencedora'),make('p',winnerAccount.name),make('p','E-mail: '+(winnerAccount.email||'Não informado')),make('p','Telefone: '+(winnerAccount.phone||'Não informado')),make('p','Aviso por e-mail: '+(emailLabels[r.email_status]||'Preparando')));}}w.hidden=!winnerAccount;
   $('raffleSave').disabled=locked;
   $('raffleSave').textContent=['new','save'].includes(pendingAction)?'Salvando…':'Salvar sorteio';
@@ -115,7 +123,7 @@ function mutationApplied(action,data,d){
  const round=d?.round;if(!round)return false;
  if(action==='save'||action==='new'){
   const expected=data.account_ids||[],actual=(round.accounts||[]).map(a=>a.id);
-  const same=round.title===data.title&&actual.length===expected.length&&expected.every((id,i)=>id===actual[i]);
+  const same=round.title===data.title&&(round.prize_code||'basic')===data.prize_code&&actual.length===expected.length&&expected.every((id,i)=>id===actual[i]);
   if(!same)return false;
   return action==='new'||!data.id?round.id!==data.id:round.id===data.id&&String(round.revision)!==String(data.revision)
  }
@@ -132,7 +140,7 @@ function apply(d){
  if(admin&&uncertainMutation&&mutationApplied(uncertainMutation.action,uncertainMutation.data,d)){
   mutationSuccess(uncertainMutation.action);
  }
- state=d;loaded=true;lastError='';updateLists();beginReplay(current());if(frame)cancelAnimationFrame(frame);frame=0;paint()
+ state=d;loaded=true;lastError='';updateLists();if(!admin){backgroundRound=current();checkStart(current(),true)}scheduleRead(current());beginReplay(current());if(frame)cancelAnimationFrame(frame);frame=0;paint()
 }
 function report(e,action=false){
  const message=e?.message||'Não foi possível carregar o sorteio.';
@@ -147,6 +155,32 @@ async function refresh(){
  catch(e){if(valid())report(e)}
  finally{if(activeRead===read)activeRead=0;if(valid()&&admin){if(frame)cancelAnimationFrame(frame);paint()}}
 }
+function scheduleRead(r){
+ clearTimeout(scheduledTimer);clearTimeout(noticeEndTimer);
+ if(!admin&&r?.ends_at&&Date.parse(r.ends_at)>now())noticeEndTimer=setTimeout(refreshNotices,Date.parse(r.ends_at)-now()+300);
+ if(!r?.scheduled_at||r.winner_index!=null||document.hidden||admin&&!active())return;
+ const delay=Math.max(350,Date.parse(r.scheduled_at)-now()+35);
+ scheduledTimer=setTimeout(readLive,Math.min(delay,2147483647));
+}
+function checkStart(r,watching=false){
+ if(admin||!r||r.winner_index==null||!r.starts_at)return;
+ const age=now()-Date.parse(r.starts_at);
+ if(age<0||age>60000||startSeen.has(r.id)||getLocal('taiRaffleStart:'+r.id))return;
+ if(!watching&&(!$('gate').hidden||!$('order').hidden))return;
+ startSeen.add(r.id);setLocal('taiRaffleStart:'+r.id,'1');
+ if(watching||root.open)return;
+ $('raffleStartText').textContent='Prêmio: '+prizeLabel(r);
+ $('raffleStartNotice').hidden=false;
+ clearTimeout(startNoticeTimer);startNoticeTimer=setTimeout(()=>{$('raffleStartNotice').hidden=true},22000);
+}
+async function pollBackground(){
+ if(admin||root.open||backgroundBusy||document.hidden)return;
+ backgroundBusy=true;
+ try{const d=await request('read');if(!root.open){backgroundRound=d.round;scheduleRead(backgroundRound);checkStart(backgroundRound)}}catch{}finally{backgroundBusy=false}
+}
+function readLive(){if(active()){refresh();if(!admin)refreshNotices()}else if(!admin){pollBackground();refreshNotices()}}
+function connectRealtime(){if(!stopRealtime)stopRealtime=subscribeRaffle(config,readLive)}
+function disconnectRealtime(){if(stopRealtime)stopRealtime();stopRealtime=null;clearTimeout(scheduledTimer)}
 function stop(){replay=null;generation++;activeRead=0;loaded=false;clearInterval(timer);timer=0;if(frame)cancelAnimationFrame(frame);frame=0}
 function start(){stop();renderedRevision='';lastError='';if(admin)clearAdminFeedback();status.textContent='Carregando…';drawWheel(null);canvas.style.transform='none';if(admin)paint();refresh();timer=setInterval(refresh,admin?5000:2000)}
 function payload(){const r=current();return {id:r?.id||null,revision:r?.revision||null}}
@@ -221,9 +255,9 @@ function renderNotices(){
  if(admin)return;
  const unseen=noticeRows.filter(x=>!x.seen);
  $('raffleDot').hidden=!unseen.length;
- const panel=$('raffleMyNotices');panel.hidden=!noticeRows.length;panel.replaceChildren(...noticeRows.map(x=>{const div=make('div');div.append(make('strong','Você ganhou!'),make('p',x.title+' · '+displayDate(x.ended_at)));if(!x.seen){const b=make('button','Marcar como lido','secondary');b.type='button';b.onclick=()=>markSeen(x.id);div.append(b)}return div}));
+ const panel=$('raffleMyNotices');panel.hidden=!noticeRows.length;panel.replaceChildren(...noticeRows.map(x=>{const div=make('div');div.append(make('strong','Você ganhou!'),make('p',prizeLabel(x)+' · '+x.title+' · '+displayDate(x.ended_at)));if(!x.seen){const b=make('button','Marcar como lido','secondary');b.type='button';b.onclick=()=>markSeen(x.id);div.append(b)}return div}));
  const next=unseen.find(x=>x.id!==noticeShown);
- if(next&&$('gate').hidden&&$('order').hidden){noticeShown=next.id;$('raffleWinText').textContent='Você ganhou: '+next.title;$('raffleWinNotice').hidden=false;}
+ if(next&&$('gate').hidden&&$('order').hidden){noticeShown=next.id;$('raffleWinText').textContent='Você ganhou '+prizeLabel(next)+'!';$('raffleWinNotice').hidden=false;}
  if(!unseen.length||!$('gate').hidden||!$('order').hidden)$('raffleWinNotice').hidden=true;
 }
 async function markSeen(id){try{await request('seen',{id});noticeRows=noticeRows.map(x=>x.id===id?{...x,seen:true}:x);$('raffleWinNotice').hidden=true;renderNotices()}catch{}}
@@ -231,30 +265,32 @@ let noticeToken='';
 async function refreshNotices(){if(admin||noticeBusy||document.hidden)return;const token=getLocal('taiCustomerToken');if(token!==noticeToken){noticeToken=token||'';noticeRows=[];noticeShown=null;$('raffleWinNotice').hidden=true;renderNotices()}if(!token||!$('gate').hidden)return;noticeBusy=true;try{const d=await request('my_notices');if(getLocal('taiCustomerToken')===token){noticeRows=d.notices||[];renderNotices()}}catch{}finally{noticeBusy=false}}
 if(admin){
  const dashboard=$('dashboard');let wasVisible=false;
- const obs=new MutationObserver(()=>{const show=!dashboard.hidden;if(show===wasVisible)return;wasVisible=show;if(show){start();searchAccounts()}else{stop();state=null;dirty=false;newMode=false;uncertainMutation=null}});
- obs.observe(dashboard,{attributes:true,attributeFilter:['hidden']});if(!dashboard.hidden){wasVisible=true;start();searchAccounts()}
+ const obs=new MutationObserver(()=>{const show=!dashboard.hidden;if(show===wasVisible)return;wasVisible=show;if(show){start();connectRealtime();searchAccounts()}else{disconnectRealtime();stop();state=null;dirty=false;newMode=false;uncertainMutation=null}});
+ obs.observe(dashboard,{attributes:true,attributeFilter:['hidden']});if(!dashboard.hidden){wasVisible=true;start();connectRealtime();searchAccounts()}
  $('raffleName').addEventListener('input',()=>{dirty=true;clearAdminFeedback();if(frame)cancelAnimationFrame(frame);paint()});
+ $('rafflePrize').addEventListener('change',()=>{dirty=true;clearAdminFeedback();paint()});
  $('raffleForm').addEventListener('submit',e=>{
   e.preventDefault();if(!editable())return;
   const title=$('raffleName').value.trim();
   if(!title){$('raffleError').textContent='Informe um título para o sorteio.';$('raffleName').focus();return}
+  const prize_code=$('rafflePrize').value;if(!prize_code){$('raffleError').textContent='Escolha a tiragem que será sorteada.';$('rafflePrize').focus();return}
   if(selectedAccounts.length<2){$('raffleError').textContent='Adicione pelo menos duas contas antes de salvar.';return}
-  mutate(newMode?'new':'save',{...payload(),title,account_ids:selectedAccounts.map(a=>a.id)})
+  mutate(newMode?'new':'save',{...payload(),title,prize_code,account_ids:selectedAccounts.map(a=>a.id)})
  });
  $('raffleDraw').addEventListener('click',()=>{if(!dirty&&phase(current())==='waiting'&&confirm('Iniciar o sorteio? O resultado será registrado e não poderá ser alterado.'))mutate('draw',payload())});
- $('raffleNew').addEventListener('click',()=>{if(!loaded||pending||phase(current())!=='done')return;newMode=true;dirty=true;uncertainMutation=null;clearAdminFeedback();$('raffleName').value='';$('raffleDate').value='';selectedAccounts=[];renderSelected();paint();$('raffleName').focus()});
+ $('raffleNew').addEventListener('click',()=>{if(!loaded||pending||phase(current())!=='done')return;newMode=true;dirty=true;uncertainMutation=null;clearAdminFeedback();$('raffleName').value='';$('rafflePrize').value='';$('raffleDate').value='';selectedAccounts=[];renderSelected();paint();$('raffleName').focus()});
  $('raffleReuseAccounts').addEventListener('click',()=>{if(!editable()||!newMode)return;selectedAccounts=(current()?.accounts||[]).slice();dirty=true;clearAdminFeedback();renderSelected();paint()});
  $('raffleCancelDraft').addEventListener('click',()=>{if(pending||!newMode)return;if(dirty&&!confirm('Descartar o novo sorteio ainda não salvo?'))return;newMode=false;dirty=false;uncertainMutation=null;clearAdminFeedback();renderedRevision='';updateLists();paint()});
  $('raffleSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(searchTimer);searchAccounts()}});
  $('raffleSearch').addEventListener('input',()=>{clearTimeout(searchTimer);searchGeneration++;searchTimer=setTimeout(()=>searchAccounts(),250)});$('raffleMore').addEventListener('click',()=>searchAccounts(true));
- $('raffleSchedule').addEventListener('click',()=>{const v=$('raffleDate').value;if(!v){$('raffleError').textContent='Escolha data e hora.';return}const d=new Date(v+'-03:00');if(!Number.isFinite(d.getTime())||d.getTime()<=now()){$('raffleError').textContent='Escolha um horário futuro.';return}if(confirm('Agendar para '+displayDate(d)+' (Brasília)? A lista será bloqueada.'))mutate('schedule',{...payload(),scheduled_at:d.toISOString()})});
+ $('raffleSchedule').addEventListener('click',()=>{const v=$('raffleDate').value;if(!v){$('raffleError').textContent='Escolha data e hora.';return}const d=new Date(v+'-03:00');if(!Number.isFinite(d.getTime())||d.getTime()<=now()){$('raffleError').textContent='Escolha um horário futuro.';return}if(confirm('Agendar para '+displayDate(d)+' (Brasília)? O prêmio e a lista serão bloqueados.'))mutate('schedule',{...payload(),scheduled_at:d.toISOString()})});
  $('raffleAdminRefresh').addEventListener('click',()=>{if(pending)return;if(uncertainMutation){refresh();return}if(dirty&&!confirm('Descartar alterações não salvas?'))return;dirty=false;newMode=false;clearAdminFeedback();renderedRevision='';refresh()});
 }else{
- const open=()=>{if(!root.open){root.showModal();start()}refreshNotices()};$('raffleFab').addEventListener('click',open);$('raffleWinOpen').addEventListener('click',()=>{$('raffleWinNotice').hidden=true;open()});$('raffleWinDismiss').addEventListener('click',()=>{if(noticeShown)markSeen(noticeShown)});setInterval(refreshNotices,10000);refreshNotices();
- $('raffleClose').addEventListener('click',()=>root.close());root.addEventListener('close',stop);
+ const open=()=>{$('raffleStartNotice').hidden=true;if(!root.open){root.showModal();start()}refreshNotices()};$('raffleStartOpen').addEventListener('click',open);$('raffleStartDismiss').addEventListener('click',()=>{$('raffleStartNotice').hidden=true});$('raffleFab').addEventListener('click',open);$('raffleWinOpen').addEventListener('click',()=>{$('raffleWinNotice').hidden=true;open()});$('raffleWinDismiss').addEventListener('click',()=>{if(noticeShown)markSeen(noticeShown)});setInterval(refreshNotices,10000);refreshNotices();
+ $('raffleClose').addEventListener('click',()=>root.close());root.addEventListener('close',()=>{stop();pollBackground()});
  root.addEventListener('click',e=>{if(e.target===root)root.close()});
  $('raffleRefresh').addEventListener('click',refresh);
- const syncFab=()=>{$('raffleFab').hidden=!$('gate').hidden||!$('order').hidden;if($('raffleFab').hidden)$('raffleWinNotice').hidden=true;else refreshNotices()};
- const obs=new MutationObserver(syncFab);obs.observe($('gate'),{attributes:true,attributeFilter:['hidden']});obs.observe($('order'),{attributes:true,attributeFilter:['hidden']});syncFab();
+ const syncFab=()=>{$('raffleFab').hidden=!$('gate').hidden||!$('order').hidden;if($('raffleFab').hidden){$('raffleWinNotice').hidden=true;$('raffleStartNotice').hidden=true}else{refreshNotices();checkStart(backgroundRound)}};
+ const obs=new MutationObserver(syncFab);obs.observe($('gate'),{attributes:true,attributeFilter:['hidden']});obs.observe($('order'),{attributes:true,attributeFilter:['hidden']});syncFab();connectRealtime();pollBackground();setInterval(pollBackground,8000);
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=0}else if(active())refresh()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=0}else readLive()});

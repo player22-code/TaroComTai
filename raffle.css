@@ -92,3 +92,15 @@
 .raffle-completed .primary{margin:.6rem 0 0;min-height:3rem}
 .raffle-draft-header .text-button{margin:.3rem 0;padding:.35rem .45rem;min-height:2.25rem;font-size:.88rem}
 #raffleAdminRefresh{margin:.25rem 0 .65rem}
+
+/* The prize is part of the immutable draw, not a purchase. */
+.raffle-prize{display:grid;gap:.18rem;margin:.7rem 0 1rem;padding:.75rem .9rem;border-left:3px solid #d3b477;background:linear-gradient(110deg,#32253e,#20172a);color:#f6e5c2;border-radius:.2rem .55rem .55rem .2rem}
+.raffle-prize span{color:#d3b477;font:600 .68rem/1.4 system-ui;letter-spacing:.08em;text-transform:uppercase}
+.raffle-prize strong{font:500 1.12rem/1.4 Georgia,serif;overflow-wrap:anywhere}
+#rafflePrize{display:block;width:100%;min-height:3rem;color:#f3ede4;background:#241a30;border:1px solid #705889;border-radius:.45rem;padding:.6rem .7rem;font:1rem/1.5 system-ui;margin:.35rem 0 .5rem}
+.raffle-start-notice strong,.raffle-start-notice small{display:block}
+.raffle-start-notice strong{color:#f6e5c2;font-size:.9rem}
+.raffle-start-notice small{color:#d9cbe2;font-size:.77rem}
+.raffle-start-notice:not([hidden]){animation:raffle-open .28s ease-out}
+.raffle-start-notice:not([hidden])+ .raffle-win-notice:not([hidden]){bottom:calc(15rem + env(safe-area-inset-bottom))}
+.raffle-prize[hidden],.raffle-start-notice[hidden],.raffle-win-notice[hidden]{display:none!important}
